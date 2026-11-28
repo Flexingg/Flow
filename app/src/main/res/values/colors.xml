@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light mode fallback (API 26-30) -->
+    <color name="widget_surface">#F2F8FAFF</color>
+    <color name="widget_surface_stroke">#260F172A</color>
+    <color name="widget_pill_bg">#120F172A</color>
+    <color name="widget_accent">#2F6BFF</color>
+    <color name="widget_accent_soft">#1F2F6BFF</color>
+    <color name="widget_text_primary">#0F172A</color>
+    <color name="widget_text_secondary">#475569</color>
+    <color name="widget_text_tertiary">#64748B</color>
+    <color name="widget_overdue">#D9304F</color>
+    <color name="widget_check_stroke">#662F6BFF</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+</resources>

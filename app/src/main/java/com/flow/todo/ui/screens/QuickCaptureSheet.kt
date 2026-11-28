@@ -58,7 +58,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.flow.todo.domain.model.HealthGoalSpec
 import com.flow.todo.domain.model.ParsedTaskDraft
 import com.flow.todo.domain.model.RecurrenceRule
 import com.flow.todo.domain.model.RecurrenceType
@@ -102,7 +101,6 @@ fun QuickCaptureSheet(
         dueDateEpochDay: Long?,
         isFlagged: Boolean,
         recurrenceRule: RecurrenceRule?,
-        healthGoal: HealthGoalSpec?,
         subtasks: List<SubtaskItem>
     ) -> Unit,
     onBatchAddTasks: (List<ParsedTaskDraft>) -> Unit = {}
@@ -160,7 +158,6 @@ fun QuickCaptureSheet(
                 effectiveDue,
                 effectiveFlag,
                 effectiveRepeat,
-                null,
                 parsed.extractedSubtasks.map { SubtaskItem(title = it) }
             )
         }

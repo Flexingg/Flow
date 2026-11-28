@@ -362,24 +362,12 @@ fun FluidGlowingProgressBar(
         label = "fluidProgressBarProgress"
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "progressBarPulse")
-    val pulseFraction by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.25f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "cometPulse"
-    )
-
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(14.dp), // Extra headroom for the comet glow
         contentAlignment = Alignment.CenterStart
     ) {
-        val totalWidthPx = constraints.maxWidth.toFloat()
         val trackHeightPx = with(LocalDensity.current) { 8.dp.toPx() }
 
         Box(
@@ -388,7 +376,6 @@ fun FluidGlowingProgressBar(
                 .drawBehind {
                     val centerY = size.height / 2f
                     val topY = centerY - (trackHeightPx / 2f)
-                    val bottomY = centerY + (trackHeightPx / 2f)
 
                     // Track background
                     val trackColor = if (colors.isDark) {
@@ -421,10 +408,9 @@ fun FluidGlowingProgressBar(
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackHeightPx / 2f)
                         )
 
-                        // Glowing "Comet" highlight circle at the leading edge with breathing pulse
-                        val effectivePulse = if (isReducedMotion) 1f else pulseFraction
+                        // Static glowing "Comet" highlight circle at the leading edge (zero idle GPU)
                         val cometCenter = Offset(fillWidth, centerY)
-                        val cometOuterGlowRadius = 8.dp.toPx() * effectivePulse
+                        val cometOuterGlowRadius = 8.dp.toPx()
                         drawCircle(
                             brush = Brush.radialGradient(
                                 listOf(

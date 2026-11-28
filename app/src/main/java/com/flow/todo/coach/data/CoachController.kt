@@ -8,9 +8,7 @@ import com.flow.todo.coach.CoachSettings
 import com.flow.todo.coach.CoachTrigger
 import com.flow.todo.coach.LlmProvider
 import com.flow.todo.coach.work.CoachScheduler
-import com.flow.todo.data.health.HealthConnectManager
 import com.flow.todo.data.local.FlowDatabase
-import com.flow.todo.domain.model.HealthDailySnapshot
 import com.flow.todo.widget.FlowCoachWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +19,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -38,15 +39,21 @@ data class CoachStatus(
 class CoachController private constructor(private val appContext: Context) {
     private val store = CoachSettingsStore(appContext)
     private val keys = SecureKeyStore(appContext)
-    private val dao = CoachDatabase.getInstance(appContext).coachDao()
-    private val engine = CoachEngine(appContext, FlowDatabase.getInstance(appContext).flowDao(), dao, store, keys)
+    private val dao: CoachDao by lazy { CoachDatabase.getInstance(appContext).coachDao() }
+    private val engine: CoachEngine by lazy {
+        CoachEngine(appContext, FlowDatabase.getInstance(appContext).flowDao(), dao, store, keys)
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val settings: StateFlow<CoachSettings> = store.settings
     val latest = store.latestMessage
 
-    val customPersonas: Flow<List<CoachPersona>> = dao.observePersonas().map { rows -> rows.map { it.toDomain() } }
-    val memoryCount: Flow<Int> = dao.observeLogCount()
+    val customPersonas: Flow<List<CoachPersona>> = flow {
+        emitAll(dao.observePersonas().map { rows -> rows.map { it.toDomain() } })
+    }
+    val memoryCount: Flow<Int> = flow {
+        emitAll(dao.observeLogCount())
+    }
 
     private val _status = MutableStateFlow(CoachStatus())
     val status: StateFlow<CoachStatus> = _status.asStateFlow()
@@ -70,47 +77,56 @@ class CoachController private constructor(private val appContext: Context) {
 
     init {
         scope.launch {
+            var hasSyncedOnce = false
             settings.map {
                 ScheduleKey(it.enabled, it.triggers, it.intervalHours, it.randomPerDay, it.quietStartHour, it.quietEndHour)
-            }.distinctUntilChanged().collect { runCatching { CoachScheduler.sync(appContext, store.settings.value) } }
+            }.distinctUntilChanged().collect { key ->
+                // Avoid initializing WorkManager on startup when Coach is disabled.
+                if (key.enabled || hasSyncedOnce) {
+                    hasSyncedOnce = true
+                    runCatching { CoachScheduler.sync(appContext, store.settings.value) }
+                }
+            }
         }
         scope.launch {
             combine(latest, status.map { it.isGenerating }.distinctUntilChanged()) { _, _ -> Unit }
+                .drop(1)
                 .collect { FlowCoachWidgetProvider.requestUpdate(appContext) }
         }
     }
 
     // ---------------- triggers ----------------
 
-    fun onAppOpen(health: HealthDailySnapshot?) = fireForeground(CoachTrigger.APP_OPEN, health)
+    fun onAppOpen() {
+        if (!settings.value.enabled) return
+        fireForeground(CoachTrigger.APP_OPEN)
+    }
 
-    fun onScreenOpen(health: HealthDailySnapshot?) = fireForeground(CoachTrigger.SCREEN_OPEN, health)
+    fun onScreenOpen() {
+        if (!settings.value.enabled) return
+        fireForeground(CoachTrigger.SCREEN_OPEN)
+    }
 
     /** User tapped the card or widget. */
-    fun refreshNow(health: HealthDailySnapshot?) {
-        scope.launch { execute(CoachTrigger.MANUAL, health) }
+    fun refreshNow() {
+        scope.launch { execute(CoachTrigger.MANUAL) }
     }
 
-    suspend fun generateNow(health: HealthDailySnapshot?) = execute(CoachTrigger.MANUAL, health)
+    suspend fun generateNow() = execute(CoachTrigger.MANUAL)
 
     suspend fun generateInBackground(trigger: CoachTrigger): CoachEngine.Outcome {
-        // With the background-read permission granted we get live numbers; otherwise the engine uses its cache.
-        val live = runCatching {
-            val hc = HealthConnectManager(appContext)
-            if (hc.hasBackgroundReadPermission()) hc.refreshDailySnapshot() else null
-        }.getOrNull()
-        return execute(trigger, live)
+        return execute(trigger)
     }
 
-    private fun fireForeground(trigger: CoachTrigger, health: HealthDailySnapshot?) {
+    private fun fireForeground(trigger: CoachTrigger) {
         val s = settings.value
         if (!s.enabled || !s.isEnabled(trigger)) return
-        scope.launch { execute(trigger, health) }
+        scope.launch { execute(trigger) }
     }
 
-    private suspend fun execute(trigger: CoachTrigger, health: HealthDailySnapshot?): CoachEngine.Outcome {
+    private suspend fun execute(trigger: CoachTrigger): CoachEngine.Outcome {
         val outcome = try {
-            engine.generate(trigger, health) {
+            engine.generate(trigger) {
                 _status.update { it.copy(isGenerating = true, error = null, info = null) }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -163,7 +179,7 @@ class CoachController private constructor(private val appContext: Context) {
         }
     }
 
-    suspend fun previewPrompt(health: HealthDailySnapshot?): CoachPrompt = engine.previewPrompt(health)
+    suspend fun previewPrompt(): CoachPrompt = engine.previewPrompt()
 
     // ---------------- personas, memory ----------------
 

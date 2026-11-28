@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Flow</string>
-    <string name="cd_inbox_tab">Tasks tab</string>
     <string name="cd_today_next_tab">Tasks tab</string>
-    <string name="cd_projects_tab">Projects tab</string>
     <string name="cd_quick_add_task">Quick add task</string>
     <string name="cd_complete_task">Mark task as complete</string>
     <string name="cd_uncomplete_task">Mark task as incomplete</string>
@@ -13,14 +11,14 @@
     <string name="cd_edit_task">Edit task</string>
     <string name="cd_settings">Accessibility and Settings</string>
     <string name="cd_close">Close dialog</string>
-    <string name="widget_description">Living Glass Flow Goal Bar, 12-week contribution heatmap, and 1-tap task checkoff</string>
-    <string name="tile_label">Flow Momentum</string>
+    <string name="widget_description">Today\'s tasks with 1-tap check-off and quick capture</string>
+    <string name="tile_label">Flow Tasks</string>
     <string name="shortcut_quick_capture_short">Quick Capture</string>
     <string name="shortcut_quick_capture_long">Quick Capture Task</string>
     <string name="shortcut_voice_capture_short">Voice Capture</string>
     <string name="shortcut_voice_capture_long">Voice Capture Task</string>
-    <string name="shortcut_goals_short">Goals &amp; Heatmap</string>
-    <string name="shortcut_goals_long">Open Goals &amp; Heatmap</string>
+    <string name="shortcut_calendar_short">Calendar</string>
+    <string name="shortcut_calendar_long">Open Calendar</string>
     <string name="shortcut_today_short">Tasks</string>
     <string name="shortcut_today_long">Open Tasks</string>
     <string name="coach_widget_label">AI Coach</string>

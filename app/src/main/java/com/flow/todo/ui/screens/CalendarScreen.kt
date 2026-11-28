@@ -135,7 +135,6 @@ fun CalendarScreen(
     val today = remember { LocalDate.now() }
 
     var currentYearMonth by remember { mutableStateOf(YearMonth.from(selectedDate)) }
-    var isMonthGridExpanded by remember { mutableStateOf(true) }
     var showImportSheet by remember { mutableStateOf(false) }
 
     val zone = remember { ZoneId.systemDefault() }
@@ -171,7 +170,7 @@ fun CalendarScreen(
         contentPadding = contentPadding,
         modifier = modifier.fillMaxSize()
     ) {
-        item(key = "calendar_controls_bar") {
+        item(key = "calendar_controls_bar", contentType = "controls") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -307,7 +306,7 @@ fun CalendarScreen(
         }
 
         // Living Flow Month Grid Card
-        item(key = "living_flow_month_grid") {
+        item(key = "living_flow_month_grid", contentType = "month_grid") {
             FluidInsetCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -331,7 +330,7 @@ fun CalendarScreen(
         }
 
         // Week Pebble Strip for rapid day switching
-        item(key = "week_pebble_strip") {
+        item(key = "week_pebble_strip", contentType = "week_strip") {
             WeekPebbleStrip(
                 selectedDate = selectedDate,
                 today = today,
@@ -350,7 +349,7 @@ fun CalendarScreen(
         }
 
         // Daily Momentum & Event Completion Hero Card
-        item(key = "daily_calendar_hero_card") {
+        item(key = "daily_calendar_hero_card", contentType = "hero_card") {
             val dateLabel = if (selectedDate == today) {
                 "Today • ${selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))}"
             } else {
@@ -419,7 +418,7 @@ fun CalendarScreen(
 
         // Import status banner
         if (!importMessage.isNullOrBlank()) {
-            item(key = "import_message_banner") {
+            item(key = "import_message_banner", contentType = "import_banner") {
                 FluidInsetCard(
                     accentGlowColor = colors.accent,
                     modifier = Modifier
@@ -468,7 +467,7 @@ fun CalendarScreen(
         }
 
         // Agenda Stream Section Header
-        item(key = "agenda_section_header") {
+        item(key = "agenda_section_header", contentType = "section_header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -493,7 +492,7 @@ fun CalendarScreen(
 
         // Agenda Event Rows
         if (dayEvents.isEmpty()) {
-            item(key = "empty_agenda_card") {
+            item(key = "empty_agenda_card", contentType = "empty_agenda") {
                 FluidInsetCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -546,7 +545,8 @@ fun CalendarScreen(
         } else {
             items(
                 count = dayEvents.size,
-                key = { dayEvents[it].id }
+                key = { dayEvents[it].id },
+                contentType = { "event_row" }
             ) { index ->
                 val event = dayEvents[index]
                 CalendarEventRow(
@@ -561,7 +561,7 @@ fun CalendarScreen(
 
         // Tasks due on this day
         if (dayTasks.isNotEmpty()) {
-            item(key = "scheduled_tasks_header") {
+            item(key = "scheduled_tasks_header", contentType = "section_header") {
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier
@@ -585,7 +585,7 @@ fun CalendarScreen(
                 }
             }
 
-            item(key = "scheduled_tasks_card") {
+            item(key = "scheduled_tasks_card", contentType = "scheduled_tasks_card") {
                 FluidInsetCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -638,7 +638,7 @@ fun CalendarScreen(
         }
 
         // Bottom spacing for floating navigation island
-        item(key = "calendar_bottom_spacer") {
+        item(key = "calendar_bottom_spacer", contentType = "spacer") {
             Spacer(modifier = Modifier.height(100.dp))
         }
     }

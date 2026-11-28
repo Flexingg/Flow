@@ -61,7 +61,6 @@ import com.flow.todo.coach.CoachSettings
 import com.flow.todo.coach.CoachTrigger
 import com.flow.todo.coach.LlmProvider
 import com.flow.todo.coach.data.CoachController
-import com.flow.todo.domain.model.HealthDailySnapshot
 import com.flow.todo.ui.components.FluidFilterChip
 import com.flow.todo.ui.components.FluidInsetCard
 import com.flow.todo.ui.components.FluidPillButton
@@ -77,7 +76,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun CoachSettingsSheet(
     controller: CoachController,
-    healthSnapshot: HealthDailySnapshot,
     onDismiss: () -> Unit
 ) {
     val settings by controller.settings.collectAsStateWithLifecycle()
@@ -260,11 +258,6 @@ fun CoachSettingsSheet(
                     StepperRow("Quiet hours end", settings.quietEndHour, 0..23, ":00") { v ->
                         controller.updateSettings { it.copy(quietEndHour = v) }
                     }
-                    Text(
-                        "Background messages read Health Connect live if you granted background access, otherwise they reuse the numbers from the last time you opened Flow " +
-                            "(and skip health talk if they're over 8 hours old).",
-                        fontSize = 11.sp, color = colors.textTertiary
-                    )
                 }
 
                 // ---- Data ----
@@ -272,7 +265,7 @@ fun CoachSettingsSheet(
                 FluidInsetCard(Modifier.fillMaxWidth()) {
                     Text(
                         "When a message is generated, only the items below are sent to ${settings.provider.label} with your key. " +
-                            "Task and event titles only. Never notes or descriptions. Body weight and heart rate readings are never included.",
+                            "Task and event titles only. Never notes or descriptions.",
                         fontSize = 12.sp, color = colors.textSecondary
                     )
                     Spacer(Modifier.height(FluidSpacing.sm))
@@ -285,15 +278,11 @@ fun CoachSettingsSheet(
                         controller.updateSettings { it.copy(sources = it.sources.copy(backlogTasks = on)) }
                     }
                     Spacer(Modifier.height(6.dp))
-                    ToggleRow("Health Connect & goals", "Steps, calories, sleep and your daily health goals", src.health) { on ->
-                        controller.updateSettings { it.copy(sources = it.sources.copy(health = on)) }
-                    }
-                    Spacer(Modifier.height(6.dp))
                     ToggleRow("Calendar", "Upcoming and unchecked events today", src.calendar) { on ->
                         controller.updateSettings { it.copy(sources = it.sources.copy(calendar = on)) }
                     }
                     Spacer(Modifier.height(6.dp))
-                    ToggleRow("Streak & momentum", "Your streak and today's momentum score", src.streakAndMomentum) { on ->
+                    ToggleRow("Streak & progress", "Your task streak and today's completion progress", src.streakAndMomentum) { on ->
                         controller.updateSettings { it.copy(sources = it.sources.copy(streakAndMomentum = on)) }
                     }
                 }
@@ -302,7 +291,7 @@ fun CoachSettingsSheet(
                 SectionLabel("MEMORY")
                 FluidInsetCard(Modifier.fillMaxWidth()) {
                     Text(
-                        "To avoid repeating itself, the coach logs which topics it commented on (steps, a task, calories…), " +
+                        "To avoid repeating itself, the coach logs which topics it commented on (a task, a calendar event, your streak…), " +
                             "not what it said. $memoryCount topic mentions remembered (kept for 14 days).",
                         fontSize = 12.sp, color = colors.textSecondary
                     )
@@ -310,7 +299,7 @@ fun CoachSettingsSheet(
                     Row(horizontalArrangement = Arrangement.spacedBy(FluidSpacing.sm)) {
                         FluidPillButton(
                             text = "Preview prompt", isPrimary = false, modifier = Modifier.weight(1f),
-                            onClick = { scope.launch { preview = controller.previewPrompt(healthSnapshot) } }
+                            onClick = { scope.launch { preview = controller.previewPrompt() } }
                         )
                         FluidPillButton(
                             text = "Forget", isPrimary = false, modifier = Modifier.weight(1f),

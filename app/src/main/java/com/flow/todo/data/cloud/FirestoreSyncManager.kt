@@ -5,19 +5,10 @@ import android.content.Intent
 import android.content.SharedPreferences
 import com.flow.todo.data.repository.FlowRepository
 import com.flow.todo.domain.model.AccessibilityPreferences
-import com.flow.todo.domain.model.AppUsageMetricType
 import com.flow.todo.domain.model.CloudSyncState
 import com.flow.todo.domain.model.CloudSyncStatus
 import com.flow.todo.domain.model.DEFAULT_MOMENTUM_STOPS_HEX
-import com.flow.todo.domain.model.DailyCompletionRecord
 import com.flow.todo.domain.model.FirebaseCloudConfig
-import com.flow.todo.domain.model.FlowGoal
-import com.flow.todo.domain.model.GoalCategory
-import com.flow.todo.domain.model.GoalComparison
-import com.flow.todo.domain.model.GoalPeriod
-import com.flow.todo.domain.model.HealthGoalSpec
-import com.flow.todo.domain.model.HealthMetricType
-import com.flow.todo.domain.model.Project
 import com.flow.todo.domain.model.RecurrenceRule
 import com.flow.todo.domain.model.TaskItem
 import com.google.android.gms.auth.api.signin.GoogleSignIn
@@ -90,7 +81,7 @@ class FirestoreSyncManager(
         val initialMessage = when {
             resolvedUid != null && isReady -> "Signed in as ${resolvedDisplayName ?: resolvedEmail ?: "user"}"
             resolvedUid != null && !isReady -> "Signed in as ${resolvedEmail ?: "user"} • Add Firebase Project ID & API Key below to enable live Firestore sync"
-            else -> "Sign in with Google to sync tasks & goals across devices"
+            else -> "Sign in with Google to sync tasks & calendar across devices"
         }
 
         _state = MutableStateFlow(
@@ -395,55 +386,7 @@ class FirestoreSyncManager(
         }
         listenerRegistrations.add(tasksListener)
 
-        // 2. Projects Listener
-        val projectsListener = userDoc.collection("projects").addSnapshotListener { snapshot, error ->
-            if (error != null) return@addSnapshotListener
-            if (snapshot != null && !snapshot.isEmpty) {
-                val remoteProjects = snapshot.documents.mapNotNull { doc ->
-                    doc.data?.let { mapToProject(it, doc.id) }
-                }
-                if (remoteProjects.isNotEmpty()) {
-                    syncScope.launch {
-                        repository.upsertProjects(remoteProjects)
-                    }
-                }
-            }
-        }
-        listenerRegistrations.add(projectsListener)
-
-        // 3. Goals Listener
-        val goalsListener = userDoc.collection("goals").addSnapshotListener { snapshot, error ->
-            if (error != null) return@addSnapshotListener
-            if (snapshot != null && !snapshot.isEmpty) {
-                val remoteGoals = snapshot.documents.mapNotNull { doc ->
-                    doc.data?.let { mapToGoal(it, doc.id) }
-                }
-                if (remoteGoals.isNotEmpty()) {
-                    syncScope.launch {
-                        repository.upsertGoals(remoteGoals)
-                    }
-                }
-            }
-        }
-        listenerRegistrations.add(goalsListener)
-
-        // 4. Daily History Listener
-        val historyListener = userDoc.collection("dailyHistory").addSnapshotListener { snapshot, error ->
-            if (error != null) return@addSnapshotListener
-            if (snapshot != null && !snapshot.isEmpty) {
-                val remoteRecords = snapshot.documents.mapNotNull { doc ->
-                    doc.data?.let { mapToDailyRecord(it, doc.id) }
-                }
-                if (remoteRecords.isNotEmpty()) {
-                    syncScope.launch {
-                        repository.upsertDailyHistoryList(remoteRecords)
-                    }
-                }
-            }
-        }
-        listenerRegistrations.add(historyListener)
-
-        // 5. Accessibility Preferences Listener
+        // 2. Accessibility Preferences Listener
         val prefsListener = userDoc.collection("profile").document("preferences").addSnapshotListener { snapshot, error ->
             if (error != null) return@addSnapshotListener
             if (snapshot != null && snapshot.exists()) {
@@ -482,9 +425,6 @@ class FirestoreSyncManager(
             val userDoc = firestore.collection("users").document(syncKey)
 
             val localTasks = repository.getAllTasks()
-            val localProjects = repository.getAllProjects()
-            val localGoals = repository.getAllGoals()
-            val localDailyHistory = repository.getAllDailyHistory()
             val localPrefs = repository.accessibilityPreferences.value
 
             // 1. Sync Tasks
@@ -514,72 +454,7 @@ class FirestoreSyncManager(
                 repository.upsertTasks(tasksToUpsert)
             }
 
-            // 2. Sync Projects
-            val projectsColl = userDoc.collection("projects")
-            val remoteProjSnap = projectsColl.get().await()
-            val remoteProjMap = remoteProjSnap.documents.associate { doc ->
-                doc.id to (doc.data?.let { mapToProject(it, doc.id) })
-            }.filterValues { it != null }.mapValues { it.value!! }
-
-            val localProjMap = localProjects.associateBy { it.id }
-
-            for (localProj in localProjects) {
-                if (!remoteProjMap.containsKey(localProj.id)) {
-                    projectsColl.document(localProj.id).set(projectToMap(localProj)).await()
-                }
-            }
-            val projToUpsert = remoteProjMap.values.filter { !localProjMap.containsKey(it.id) }
-            if (projToUpsert.isNotEmpty()) {
-                repository.upsertProjects(projToUpsert)
-            }
-
-            // 3. Sync Goals
-            val goalsColl = userDoc.collection("goals")
-            val remoteGoalsSnap = goalsColl.get().await()
-            val remoteGoalsMap = remoteGoalsSnap.documents.associate { doc ->
-                doc.id to (doc.data?.let { mapToGoal(it, doc.id) })
-            }.filterValues { it != null }.mapValues { it.value!! }
-
-            val localGoalsMap = localGoals.associateBy { it.id }
-
-            for (localGoal in localGoals) {
-                if (!remoteGoalsMap.containsKey(localGoal.id)) {
-                    goalsColl.document(localGoal.id).set(goalToMap(localGoal)).await()
-                }
-            }
-            val goalsToUpsert = remoteGoalsMap.values.filter { !localGoalsMap.containsKey(it.id) }
-            if (goalsToUpsert.isNotEmpty()) {
-                repository.upsertGoals(goalsToUpsert)
-            }
-
-            // 4. Sync Daily History
-            val historyColl = userDoc.collection("dailyHistory")
-            val remoteHistorySnap = historyColl.get().await()
-            val remoteHistoryMap = remoteHistorySnap.documents.associate { doc ->
-                val epoch = (doc.data?.get("epochDay") as? Number)?.toLong() ?: doc.id.toLongOrNull() ?: 0L
-                epoch to (doc.data?.let { mapToDailyRecord(it, doc.id) })
-            }.filterValues { it != null }.mapValues { it.value!! }
-
-            val localHistoryMap = localDailyHistory.associateBy { it.epochDay }
-
-            for (localRecord in localDailyHistory) {
-                val remoteRecord = remoteHistoryMap[localRecord.epochDay]
-                if (remoteRecord == null || localRecord.updatedAt > remoteRecord.updatedAt) {
-                    historyColl.document(localRecord.epochDay.toString()).set(dailyRecordToMap(localRecord)).await()
-                }
-            }
-            val recordsToUpsert = mutableListOf<DailyCompletionRecord>()
-            for ((epochDay, remoteRecord) in remoteHistoryMap) {
-                val localRecord = localHistoryMap[epochDay]
-                if (localRecord == null || remoteRecord.updatedAt > localRecord.updatedAt) {
-                    recordsToUpsert.add(remoteRecord)
-                }
-            }
-            if (recordsToUpsert.isNotEmpty()) {
-                repository.upsertDailyHistoryList(recordsToUpsert)
-            }
-
-            // 5. Sync Preferences
+            // 2. Sync Preferences
             val prefsDoc = userDoc.collection("profile").document("preferences")
             val remotePrefsSnap = prefsDoc.get().await()
             if (remotePrefsSnap.exists() && remotePrefsSnap.data != null) {
@@ -628,66 +503,6 @@ class FirestoreSyncManager(
                 FirebaseFirestore.getInstance().collection("users").document(syncKey)
                     .collection("tasks").document(taskId)
                     .delete().await()
-            }
-        }
-    }
-
-    fun pushProject(project: Project) {
-        val syncKey = getCurrentSyncKey() ?: return
-        if (!ensureFirebaseInitialized()) return
-        syncScope.launch {
-            runCatching {
-                FirebaseFirestore.getInstance().collection("users").document(syncKey)
-                    .collection("projects").document(project.id)
-                    .set(projectToMap(project)).await()
-            }
-        }
-    }
-
-    fun deleteRemoteProject(projectId: String) {
-        val syncKey = getCurrentSyncKey() ?: return
-        if (!ensureFirebaseInitialized()) return
-        syncScope.launch {
-            runCatching {
-                FirebaseFirestore.getInstance().collection("users").document(syncKey)
-                    .collection("projects").document(projectId)
-                    .delete().await()
-            }
-        }
-    }
-
-    fun pushGoal(goal: FlowGoal) {
-        val syncKey = getCurrentSyncKey() ?: return
-        if (!ensureFirebaseInitialized()) return
-        syncScope.launch {
-            runCatching {
-                FirebaseFirestore.getInstance().collection("users").document(syncKey)
-                    .collection("goals").document(goal.id)
-                    .set(goalToMap(goal)).await()
-            }
-        }
-    }
-
-    fun deleteRemoteGoal(goalId: String) {
-        val syncKey = getCurrentSyncKey() ?: return
-        if (!ensureFirebaseInitialized()) return
-        syncScope.launch {
-            runCatching {
-                FirebaseFirestore.getInstance().collection("users").document(syncKey)
-                    .collection("goals").document(goalId)
-                    .delete().await()
-            }
-        }
-    }
-
-    fun pushDailyHistory(record: DailyCompletionRecord) {
-        val syncKey = getCurrentSyncKey() ?: return
-        if (!ensureFirebaseInitialized()) return
-        syncScope.launch {
-            runCatching {
-                FirebaseFirestore.getInstance().collection("users").document(syncKey)
-                    .collection("dailyHistory").document(record.epochDay.toString())
-                    .set(dailyRecordToMap(record)).await()
             }
         }
     }
@@ -804,7 +619,6 @@ class FirestoreSyncManager(
             "isFlagged" to task.isFlagged,
             "isCompleted" to task.isCompleted,
             "recurrenceRuleRaw" to task.recurrenceRule?.toStorageString(),
-            "healthGoalRaw" to task.healthGoal?.toStorageString(),
             "subtasksRaw" to com.flow.todo.domain.model.SubtaskItem.listToStorageString(task.subtasks),
             "createdAt" to task.createdAt,
             "completedAt" to task.completedAt
@@ -818,7 +632,6 @@ class FirestoreSyncManager(
             val isFlagged = data["isFlagged"] as? Boolean ?: false
             val isCompleted = data["isCompleted"] as? Boolean ?: false
             val recurrenceRuleRaw = data["recurrenceRuleRaw"] as? String
-            val healthGoalRaw = data["healthGoalRaw"] as? String
             val subtasksRaw = data["subtasksRaw"] as? String
             val createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
             val completedAt = (data["completedAt"] as? Number)?.toLong()
@@ -831,102 +644,9 @@ class FirestoreSyncManager(
                 isFlagged = isFlagged,
                 isCompleted = isCompleted,
                 recurrenceRule = RecurrenceRule.fromStorageString(recurrenceRuleRaw),
-                healthGoal = HealthGoalSpec.fromStorageString(healthGoalRaw),
                 subtasks = com.flow.todo.domain.model.SubtaskItem.listFromStorageString(subtasksRaw),
                 createdAt = createdAt,
                 completedAt = completedAt
-            )
-        }
-
-        fun projectToMap(project: Project): Map<String, Any?> = mapOf(
-            "id" to project.id,
-            "name" to project.name,
-            "colorHex" to project.colorHex,
-            "createdAt" to project.createdAt
-        )
-
-        fun mapToProject(data: Map<String, Any?>, docId: String): Project {
-            val id = (data["id"] as? String)?.takeIf { it.isNotBlank() } ?: docId
-            val name = data["name"] as? String ?: ""
-            val colorHex = (data["colorHex"] as? Number)?.toLong() ?: 0xFF2F6BFFL
-            val createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
-            return Project(
-                id = id,
-                name = name,
-                colorHex = colorHex,
-                createdAt = createdAt
-            )
-        }
-
-        fun goalToMap(goal: FlowGoal): Map<String, Any?> = mapOf(
-            "id" to goal.id,
-            "title" to goal.title,
-            "categoryName" to goal.category.name,
-            "comparisonName" to goal.comparison.name,
-            "periodName" to goal.period.name,
-            "targetValue" to goal.targetValue,
-            "projectId" to goal.projectId,
-            "healthMetricName" to goal.healthMetric?.name,
-            "targetPackageName" to goal.targetPackageName,
-            "targetAppName" to goal.targetAppName,
-            "appUsageMetricName" to goal.appUsageMetric?.name,
-            "createdAt" to goal.createdAt
-        )
-
-        fun mapToGoal(data: Map<String, Any?>, docId: String): FlowGoal {
-            val id = (data["id"] as? String)?.takeIf { it.isNotBlank() } ?: docId
-            val title = data["title"] as? String ?: ""
-            val categoryName = data["categoryName"] as? String ?: GoalCategory.TASK_COMPLETION.name
-            val comparisonName = data["comparisonName"] as? String ?: GoalComparison.AT_LEAST.name
-            val periodName = data["periodName"] as? String ?: GoalPeriod.DAILY.name
-            val targetValue = (data["targetValue"] as? Number)?.toDouble() ?: 0.0
-            val projectId = data["projectId"] as? String
-            val healthMetricName = data["healthMetricName"] as? String
-            val targetPackageName = data["targetPackageName"] as? String
-            val targetAppName = data["targetAppName"] as? String
-            val appUsageMetricName = data["appUsageMetricName"] as? String
-            val createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
-
-            return FlowGoal(
-                id = id,
-                title = title,
-                category = runCatching { GoalCategory.valueOf(categoryName) }.getOrDefault(GoalCategory.TASK_COMPLETION),
-                comparison = runCatching { GoalComparison.valueOf(comparisonName) }.getOrDefault(GoalComparison.AT_LEAST),
-                period = runCatching { GoalPeriod.valueOf(periodName) }.getOrDefault(GoalPeriod.DAILY),
-                targetValue = targetValue,
-                projectId = projectId,
-                healthMetric = healthMetricName?.let { runCatching { HealthMetricType.valueOf(it) }.getOrNull() },
-                targetPackageName = targetPackageName,
-                targetAppName = targetAppName,
-                appUsageMetric = appUsageMetricName?.let { runCatching { AppUsageMetricType.valueOf(it) }.getOrNull() },
-                createdAt = createdAt
-            )
-        }
-
-        fun dailyRecordToMap(record: DailyCompletionRecord): Map<String, Any?> = mapOf(
-            "epochDay" to record.epochDay,
-            "tasksCompletedCount" to record.tasksCompletedCount,
-            "goalsCompletedCount" to record.goalsCompletedCount,
-            "totalGoalsCount" to record.totalGoalsCount,
-            "momentumScore" to record.momentumScore,
-            "updatedAt" to record.updatedAt
-        )
-
-        fun mapToDailyRecord(data: Map<String, Any?>, docId: String): DailyCompletionRecord {
-            val epochDay = (data["epochDay"] as? Number)?.toLong() ?: docId.toLongOrNull() ?: 0L
-            val tasksCompleted = (data["tasksCompletedCount"] as? Number)?.toInt() ?: 0
-            val goalsCompleted = (data["goalsCompletedCount"] as? Number)?.toInt() ?: 0
-            val totalGoals = (data["totalGoalsCount"] as? Number)?.toInt() ?: 0
-            val momentumScore = (data["momentumScore"] as? Number)?.toFloat() ?: 0f
-            val updatedAt = (data["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
-
-            return DailyCompletionRecord(
-                epochDay = epochDay,
-                tasksCompletedCount = tasksCompleted,
-                goalsCompletedCount = goalsCompleted,
-                totalGoalsCount = totalGoals,
-                momentumScore = momentumScore,
-                updatedAt = updatedAt
             )
         }
 
@@ -941,9 +661,7 @@ class FirestoreSyncManager(
             },
             "useDynamicColor" to prefs.useDynamicColor,
             "useMomentumColorSpectrum" to prefs.useMomentumColorSpectrum,
-            "syncSystemColorsWithShizuku" to prefs.syncSystemColorsWithShizuku,
-            "momentumStopHexes" to prefs.momentumStopHexes,
-            "enableAppUsageShield" to prefs.enableAppUsageShield
+            "momentumStopHexes" to prefs.momentumStopHexes
         )
 
         fun mapToPreferences(data: Map<String, Any?>): AccessibilityPreferences {
@@ -963,9 +681,7 @@ class FirestoreSyncManager(
                 darkThemeOverride = darkThemeOverride,
                 useDynamicColor = data["useDynamicColor"] as? Boolean ?: true,
                 useMomentumColorSpectrum = data["useMomentumColorSpectrum"] as? Boolean ?: true,
-                syncSystemColorsWithShizuku = data["syncSystemColorsWithShizuku"] as? Boolean ?: false,
-                momentumStopHexes = stops,
-                enableAppUsageShield = data["enableAppUsageShield"] as? Boolean ?: true
+                momentumStopHexes = stops
             )
         }
     }

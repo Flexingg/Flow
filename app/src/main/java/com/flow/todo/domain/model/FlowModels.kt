@@ -9,8 +9,7 @@ import java.util.Locale
 
 enum class FlowTab(val label: String) {
     TASKS("Tasks"),
-    CALENDAR("Calendar"),
-    GOALS("Goals")
+    CALENDAR("Calendar")
 }
 
 enum class RecurrenceType(val label: String) {
@@ -199,193 +198,6 @@ data class RecurrenceRule(
     }
 }
 
-data class Project(
-    val id: String,
-    val name: String,
-    val colorHex: Long,
-    val createdAt: Long = System.currentTimeMillis()
-)
-
-enum class HealthMetricType(
-    val label: String,
-    val unit: String,
-    val defaultTarget: Double,
-    val presetTargets: List<Double>,
-    val isMacronutrient: Boolean = false
-) {
-    STEPS("Steps", "steps", 10000.0, listOf(5000.0, 8000.0, 10000.0, 12000.0, 15000.0)),
-    ACTIVE_CALORIES("Active Calories", "kcal", 500.0, listOf(300.0, 450.0, 600.0, 800.0)),
-    EXERCISE_MINUTES("Exercise Time", "min", 30.0, listOf(20.0, 30.0, 45.0, 60.0)),
-    SLEEP_HOURS("Sleep Duration", "hrs", 7.5, listOf(6.5, 7.0, 7.5, 8.0, 8.5)),
-    PROTEIN_GRAMS("Protein", "g", 150.0, listOf(80.0, 120.0, 150.0, 180.0, 220.0), isMacronutrient = true),
-    CARBS_GRAMS("Carbohydrates", "g", 220.0, listOf(50.0, 100.0, 150.0, 220.0, 300.0), isMacronutrient = true),
-    FAT_GRAMS("Total Fat", "g", 65.0, listOf(40.0, 55.0, 65.0, 80.0, 100.0), isMacronutrient = true),
-    DIETARY_CALORIES("Nutrition Calories", "kcal", 2000.0, listOf(1500.0, 1800.0, 2000.0, 2400.0, 2800.0), isMacronutrient = true),
-    FIBER_GRAMS("Dietary Fiber", "g", 30.0, listOf(20.0, 25.0, 30.0, 38.0, 45.0), isMacronutrient = true),
-    SUGAR_GRAMS("Sugar", "g", 30.0, listOf(15.0, 25.0, 30.0, 50.0), isMacronutrient = true),
-    DISTANCE_KM("Distance", "km", 5.0, listOf(3.0, 5.0, 8.0, 10.0)),
-    HYDRATION_LITERS("Hydration", "L", 2.5, listOf(1.5, 2.0, 2.5, 3.0, 3.5)),
-    FLOORS_CLIMBED("Floors Climbed", "floors", 10.0, listOf(5.0, 10.0, 15.0, 20.0)),
-    WEIGHT_KG("Body Weight", "kg", 70.0, listOf(60.0, 65.0, 70.0, 75.0, 80.0)),
-    RESTING_HEART_RATE("Avg Heart Rate", "bpm", 65.0, listOf(55.0, 60.0, 65.0, 70.0));
-
-    fun formatValue(value: Double): String {
-        return when (this) {
-            STEPS, ACTIVE_CALORIES, EXERCISE_MINUTES, FLOORS_CLIMBED, RESTING_HEART_RATE,
-            PROTEIN_GRAMS, CARBS_GRAMS, FAT_GRAMS, DIETARY_CALORIES, FIBER_GRAMS, SUGAR_GRAMS ->
-                String.format(Locale.US, "%,d", value.toLong())
-            SLEEP_HOURS, DISTANCE_KM, HYDRATION_LITERS, WEIGHT_KG ->
-                String.format(Locale.US, "%.1f", value)
-        }
-    }
-}
-
-data class HealthGoalSpec(
-    val metricType: HealthMetricType,
-    val targetValue: Double
-) {
-    fun toStorageString(): String = "${metricType.name}|$targetValue"
-
-    fun toDisplayLabel(currentValue: Double? = null): String {
-        val targetStr = metricType.formatValue(targetValue)
-        return if (currentValue != null) {
-            val currentStr = metricType.formatValue(currentValue)
-            "${metricType.label}: $currentStr / $targetStr ${metricType.unit}"
-        } else {
-            "${metricType.label}: $targetStr ${metricType.unit}"
-        }
-    }
-
-    fun progressFraction(currentValue: Double?): Float {
-        if (currentValue == null || targetValue <= 0.0) return 0f
-        return (currentValue / targetValue).toFloat().coerceIn(0f, 1f)
-    }
-
-    companion object {
-        fun fromStorageString(raw: String?): HealthGoalSpec? {
-            if (raw.isNullOrBlank()) return null
-            return runCatching {
-                val parts = raw.split("|")
-                val type = HealthMetricType.valueOf(parts[0])
-                val target = parts[1].toDouble()
-                HealthGoalSpec(type, target)
-            }.getOrNull()
-        }
-    }
-}
-
-data class HealthDailySnapshot(
-    val isSdkAvailable: Boolean = false,
-    val grantedPermissionCount: Int = 0,
-    val totalPermissionCount: Int = 19,
-    val metrics: Map<HealthMetricType, Double> = emptyMap(),
-    val lastSyncedMillis: Long = 0L
-) {
-    val hasAnyPermission: Boolean
-        get() = grantedPermissionCount > 0
-
-    val hasAllPermissions: Boolean
-        get() = grantedPermissionCount >= totalPermissionCount && totalPermissionCount > 0
-
-    fun valueFor(type: HealthMetricType): Double = metrics[type] ?: 0.0
-}
-
-/**
- * First-Class Goal System (separate from GTD Tasks):
- * Supports 3 distinct goal sources:
- * 1. TASK_COMPLETION: X tasks completed in a Day or Week (in general or from a specific Project)
- * 2. HEALTH_CONNECT: Biometric goal (Steps, Calories, Sleep, Exercise, Water, Distance, etc.) >= or <= X
- * 3. APP_USAGE: App screen-time (active minutes) or launch count (times opened) <= or >= X in a Day
- */
-enum class GoalCategory(val label: String, val subtitle: String) {
-    TASK_COMPLETION("Task Milestone", "Tasks completed in a day or week (general or project)"),
-    HEALTH_CONNECT("Health Connect", "Live biometric stats from Android Health Connect"),
-    APP_USAGE("App Usage Limit", "Daily active screen time or times opened for an app")
-}
-
-enum class GoalComparison(val label: String, val shortLabel: String, val symbol: String) {
-    AT_LEAST("At Least (More than / ≥)", "More than", "≥"),
-    AT_MOST("At Most (Less than / ≤)", "Less than", "≤")
-}
-
-enum class GoalPeriod(val label: String) {
-    DAILY("Daily"),
-    WEEKLY("Weekly")
-}
-
-enum class AppUsageMetricType(
-    val label: String,
-    val unit: String,
-    val defaultLimit: Double,
-    val presetValues: List<Double>
-) {
-    ACTIVE_MINUTES("Active Screen Time", "min", 30.0, listOf(10.0, 15.0, 30.0, 45.0, 60.0, 90.0)),
-    LAUNCH_COUNT("Times Opened", "opens", 5.0, listOf(2.0, 3.0, 5.0, 8.0, 10.0, 15.0));
-
-    fun formatValue(value: Double): String {
-        return String.format(Locale.US, "%,d", value.toLong())
-    }
-}
-
-data class InstalledAppInfo(
-    val packageName: String,
-    val appName: String
-)
-
-data class AppUsageStat(
-    val packageName: String,
-    val appName: String,
-    val activeMinutesToday: Double = 0.0,
-    val launchCountToday: Int = 0
-)
-
-data class AppUsageSnapshot(
-    val hasUsagePermission: Boolean = false,
-    val statsByPackage: Map<String, AppUsageStat> = emptyMap(),
-    val installedApps: List<InstalledAppInfo> = emptyList(),
-    val lastSyncedMillis: Long = 0L
-) {
-    fun statFor(packageName: String): AppUsageStat? = statsByPackage[packageName]
-}
-
-data class FlowGoal(
-    val id: String,
-    val title: String,
-    val category: GoalCategory,
-    val comparison: GoalComparison = GoalComparison.AT_LEAST,
-    val period: GoalPeriod = GoalPeriod.DAILY,
-    val targetValue: Double,
-    val projectId: String? = null, // For TASK_COMPLETION: null = any task, non-null = specific project
-    val healthMetric: HealthMetricType? = null, // For HEALTH_CONNECT
-    val targetPackageName: String? = null, // For APP_USAGE
-    val targetAppName: String? = null, // For APP_USAGE
-    val appUsageMetric: AppUsageMetricType? = null, // For APP_USAGE
-    val createdAt: Long = System.currentTimeMillis()
-)
-
-data class EvaluatedGoal(
-    val goal: FlowGoal,
-    val currentValue: Double,
-    val targetValue: Double,
-    val isCompleted: Boolean,
-    val momentumContribution: Float, // 0f..1f contribution to the Red->Purple->Blue->Yellow->Green color code
-    val barFillFraction: Float, // 0f..1f visual fill for the Goal Bar
-    val formattedProgressText: String, // e.g. "6,420 / ≥ 10,000 steps" or "12 / ≤ 30 min active"
-    val subtitleBadgeText: String, // e.g. "Daily • Health Connect" or "Weekly • Project: Work"
-    val isOverLimit: Boolean = false // true when AT_MOST goal is exceeded
-)
-
-enum class ShizukuStatus(val label: String, val description: String) {
-    READY_SECURE_SETTINGS("Active (Direct)", "WRITE_SECURE_SETTINGS granted • Instant System UI morphing"),
-    READY_SHIZUKU("Active (Shizuku)", "Shizuku authorized • System UI colors morph with goal progress"),
-    PERMISSION_REQUIRED("Permission Needed", "Tap to authorize Flow in Shizuku"),
-    NOT_RUNNING("Shizuku Not Running", "Open & start Shizuku to sync Android System UI colors"),
-    NOT_INSTALLED("Shizuku Not Installed", "Install Shizuku to unlock OS-wide Material You color morphing");
-
-    val isReady: Boolean
-        get() = this == READY_SECURE_SETTINGS || this == READY_SHIZUKU
-}
-
 data class SubtaskItem(
     val id: String = java.util.UUID.randomUUID().toString(),
     val title: String,
@@ -425,7 +237,6 @@ data class TaskItem(
     val isFlagged: Boolean = false,
     val isCompleted: Boolean = false,
     val recurrenceRule: RecurrenceRule? = null,
-    val healthGoal: HealthGoalSpec? = null,
     val subtasks: List<SubtaskItem> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val completedAt: Long? = null
@@ -449,8 +260,7 @@ data class ParsedTaskDraft(
     val notes: String = "",
     val dueDateEpochDay: Long? = null,
     val isFlagged: Boolean = false,
-    val recurrenceRule: RecurrenceRule? = null,
-    val healthGoal: HealthGoalSpec? = null
+    val recurrenceRule: RecurrenceRule? = null
 )
 
 data class ParsedTaskSuggestion(
@@ -465,21 +275,6 @@ data class ParsedTaskSuggestion(
     val hasAnyDetection: Boolean
         get() = dueDateEpochDay != null || isFlagged || recurrenceRule != null || extractedSubtasks.isNotEmpty()
 }
-
-enum class ShieldSeverity(val label: String) {
-    WARNING_80("80% Gentle Nudge"),
-    LIMIT_100("100% Limit Reached")
-}
-
-data class AppUsageShieldAlert(
-    val goalId: String,
-    val appName: String,
-    val packageName: String,
-    val severity: ShieldSeverity,
-    val usageRatio: Float,
-    val formattedStatus: String,
-    val timestampMillis: Long = System.currentTimeMillis()
-)
 
 data class MomentumPalettePreset(
     val name: String,
@@ -548,10 +343,8 @@ data class AccessibilityPreferences(
     val increasedContrast: Boolean = false,
     val darkThemeOverride: Boolean? = null, // null = follow system, true = dark, false = light
     val useDynamicColor: Boolean = true,
-    val useMomentumColorSpectrum: Boolean = true, // Morph across momentumStopHexes based on goals
-    val syncSystemColorsWithShizuku: Boolean = false, // Sync Android System UI Material You seed color via Shizuku
-    val momentumStopHexes: List<Long> = DEFAULT_MOMENTUM_STOPS_HEX,
-    val enableAppUsageShield: Boolean = true // Active App Usage Shield & 80%/100% Liquid-Glass Nudge
+    val useMomentumColorSpectrum: Boolean = true, // Morph across momentumStopHexes based on daily progress
+    val momentumStopHexes: List<Long> = DEFAULT_MOMENTUM_STOPS_HEX
 )
 
 enum class CloudSyncStatus(val label: String) {
@@ -580,7 +373,7 @@ data class CloudSyncState(
     val userDisplayName: String? = null,
     val isGoogleAccount: Boolean = false,
     val lastSyncedMillis: Long = 0L,
-    val statusMessage: String = "Sign in with Google to sync tasks & goals across devices",
+    val statusMessage: String = "Sign in with Google to sync tasks & calendar across devices",
     val customConfig: FirebaseCloudConfig = FirebaseCloudConfig(),
     val isFirebaseReady: Boolean = false,
     /** True when the APK ships with the app-wide Firebase project (google-services.json). */
@@ -589,40 +382,6 @@ data class CloudSyncState(
     val isSignedIn: Boolean
         get() = !userUid.isNullOrBlank()
 }
-
-data class DailyCompletionRecord(
-    val epochDay: Long,
-    val tasksCompletedCount: Int = 0,
-    val goalsCompletedCount: Int = 0,
-    val totalGoalsCount: Int = 0,
-    val momentumScore: Float = 0f,
-    val updatedAt: Long = System.currentTimeMillis()
-)
-
-data class ContributionDayCell(
-    val epochDay: Long,
-    val dateLabel: String,
-    val dayOfWeekIndex: Int, // 0 = Mon .. 6 = Sun
-    val isToday: Boolean = false,
-    val isFuture: Boolean = false,
-    val tasksCompleted: Int = 0,
-    val goalsCompleted: Int = 0,
-    val totalGoals: Int = 0,
-    val momentumScore: Float = 0f,
-    val combinedLevel: Int = 0, // 0..4 GitHub heatmap intensity
-    val taskLevel: Int = 0,     // 0..4
-    val goalLevel: Int = 0      // 0..4
-)
-
-data class ContributionChartSummary(
-    val cells: List<ContributionDayCell> = emptyList(),
-    val weeks: List<List<ContributionDayCell>> = emptyList(), // Columns of 7 days (Mon..Sun)
-    val currentStreakDays: Int = 0,
-    val longestStreakDays: Int = 0,
-    val totalTasksCompletedInWindow: Int = 0,
-    val totalGoalsMetInWindow: Int = 0,
-    val activeDaysCount: Int = 0
-)
 
 data class CalendarEventItem(
     val id: String,

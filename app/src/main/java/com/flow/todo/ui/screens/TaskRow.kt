@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material.icons.rounded.Flag
@@ -57,9 +56,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.flow.todo.domain.model.HealthDailySnapshot
 import com.flow.todo.domain.model.TaskItem
-import com.flow.todo.ui.components.FluidGlowingProgressBar
 import com.flow.todo.ui.components.FluidMarkdownText
 import com.flow.todo.ui.components.FluidMenuAction
 import com.flow.todo.ui.components.FluidStretchyContextMenu
@@ -87,7 +84,6 @@ fun TaskRow(
     onToggleSubtask: (String) -> Unit = {},
     onAddSubtask: (String) -> Unit = {},
     onDeleteSubtask: (String) -> Unit = {},
-    healthSnapshot: HealthDailySnapshot? = null,
     onEdit: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -217,7 +213,6 @@ fun TaskRow(
 
                     MetaLine(
                         task = task,
-                        healthSnapshot = healthSnapshot,
                         onToggleSubtasks = { subtasksExpanded = !subtasksExpanded }
                     )
                 }
@@ -340,19 +335,6 @@ fun TaskRow(
                     }
                 }
             }
-
-            // Health goal progress (thin, only for health-linked tasks)
-            if (task.healthGoal != null) {
-                val currentVal = healthSnapshot?.valueFor(task.healthGoal.metricType) ?: 0.0
-                val goalProgress = if (task.isCompleted) 1f else task.healthGoal.progressFraction(currentVal)
-                FluidGlowingProgressBar(
-                    progress = goalProgress,
-                    accentColor = accent,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 40.dp, bottom = 6.dp)
-                )
-            }
         }
 
         FluidStretchyContextMenu(
@@ -364,18 +346,16 @@ fun TaskRow(
     }
 }
 
-/** Single line of small, plain metadata: due · repeat · subtasks · health · flag. */
+/** Single line of small, plain metadata: due · repeat · subtasks · flag. */
 @Composable
 private fun MetaLine(
     task: TaskItem,
-    healthSnapshot: HealthDailySnapshot?,
     onToggleSubtasks: () -> Unit
 ) {
     val colors = FluidTheme.colors
     val hasMeta = task.dueDateEpochDay != null ||
         task.recurrenceRule?.isRecurring == true ||
         task.subtasks.isNotEmpty() ||
-        task.healthGoal != null ||
         task.isFlagged
     if (!hasMeta) return
 
@@ -409,11 +389,6 @@ private fun MetaLine(
                     .clip(FluidShapes.xs)
                     .clickable(onClick = onToggleSubtasks)
             )
-        }
-
-        if (task.healthGoal != null) {
-            val currentVal = healthSnapshot?.valueFor(task.healthGoal.metricType) ?: 0.0
-            MetaItem(Icons.Rounded.DirectionsRun, task.healthGoal.toDisplayLabel(currentVal), colors.textSecondary)
         }
 
         if (task.isFlagged) {

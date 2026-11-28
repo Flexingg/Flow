@@ -9,11 +9,10 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.flow.todo.MainActivity
 import com.flow.todo.widget.FlowGlassWidgetProvider
-import kotlin.math.roundToInt
 
 /**
- * Android Quick Settings Tile displaying live Flow Goal Momentum percentage
- * and goals progress, with 1-tap Quick Capture sheet launch.
+ * Android Quick Settings Tile displaying live Flow task status
+ * with 1-tap Quick Capture launch.
  */
 class FlowQuickSettingsTileService : TileService() {
 
@@ -46,14 +45,21 @@ class FlowQuickSettingsTileService : TileService() {
     private fun refreshTileState() {
         val tile = qsTile ?: return
         val prefs = getSharedPreferences(FlowGlassWidgetProvider.WIDGET_CACHE_PREFS, Context.MODE_PRIVATE)
-        val momentumProgress = prefs.getFloat(FlowGlassWidgetProvider.KEY_MOMENTUM_PROGRESS, 0f).coerceIn(0f, 1f)
-        val completedGoals = prefs.getInt(FlowGlassWidgetProvider.KEY_COMPLETED_GOALS, 0)
-        val totalGoals = prefs.getInt(FlowGlassWidgetProvider.KEY_TOTAL_GOALS, 0)
+        val completedToday = prefs.getInt(FlowGlassWidgetProvider.KEY_COMPLETED_TODAY, 0)
+        val openToday = prefs.getInt(FlowGlassWidgetProvider.KEY_OPEN_TODAY, 0)
+        val totalToday = prefs.getInt(FlowGlassWidgetProvider.KEY_TOTAL_TODAY, 0)
 
-        val pct = (momentumProgress * 100f).roundToInt()
-        tile.label = "Flow • $pct%"
+        tile.label = when {
+            openToday > 0 -> "Flow · $openToday left"
+            totalToday > 0 -> "Flow · Clear"
+            else -> "Flow"
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = "$completedGoals/$totalGoals goals • Tap to capture"
+            tile.subtitle = if (totalToday > 0) {
+                "$completedToday/$totalToday done · Tap to capture"
+            } else {
+                "Tap to capture task"
+            }
         }
         tile.state = Tile.STATE_ACTIVE
         tile.updateTile()

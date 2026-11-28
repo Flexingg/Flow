@@ -3,7 +3,6 @@ package com.flow.todo.coach.data
 import android.content.Context
 import com.flow.todo.coach.CoachCalendarInput
 import com.flow.todo.coach.CoachContextBuilder
-import com.flow.todo.coach.CoachHealthGoalInput
 import com.flow.todo.coach.CoachInput
 import com.flow.todo.coach.CoachMessage
 import com.flow.todo.coach.CoachPersona
@@ -18,11 +17,6 @@ import com.flow.todo.coach.ToneDecision
 import com.flow.todo.coach.ToneSelector
 import com.flow.todo.coach.TopicSelector
 import com.flow.todo.data.local.FlowDao
-import com.flow.todo.domain.model.GoalCategory
-import com.flow.todo.domain.model.GoalComparison
-import com.flow.todo.domain.model.GoalPeriod
-import com.flow.todo.domain.model.HealthDailySnapshot
-import com.flow.todo.domain.model.HealthMetricType
 import com.flow.todo.widget.FlowCoachWidgetProvider
 import kotlinx.coroutines.sync.Mutex
 import java.time.Instant
@@ -58,7 +52,6 @@ class CoachEngine(
 
     suspend fun generate(
         trigger: CoachTrigger,
-        health: HealthDailySnapshot? = null,
         onRequestStart: () -> Unit = {}
     ): Outcome {
         val settings = store.settings.value
@@ -84,7 +77,7 @@ class CoachEngine(
         if (!mutex.tryLock()) return Outcome.Skipped(BUSY)
         try {
             store.lastAttemptMillis = nowMillis // gap applies to attempts so a failing API isn't hammered
-            val prepared = prepare(health, nowMillis, zone)
+            val prepared = prepare(nowMillis, zone)
 
             onRequestStart()
             val reply = try {
@@ -146,12 +139,12 @@ class CoachEngine(
     }
 
     /** The exact system + user prompt that would be sent right now (no network call, nothing logged). */
-    suspend fun previewPrompt(health: HealthDailySnapshot?): CoachPrompt {
-        val prepared = prepare(health, System.currentTimeMillis(), ZoneId.systemDefault())
+    suspend fun previewPrompt(): CoachPrompt {
+        val prepared = prepare(System.currentTimeMillis(), ZoneId.systemDefault())
         return prepared.prompt
     }
 
-    private suspend fun prepare(health: HealthDailySnapshot?, nowMillis: Long, zone: ZoneId): Prepared {
+    private suspend fun prepare(nowMillis: Long, zone: ZoneId): Prepared {
         val settings = store.settings.value
         val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate().toEpochDay()
 
@@ -166,24 +159,24 @@ class CoachEngine(
                 createdAtMillis = t.createdAt
             )
         }
-        val healthGoals = flowDao.getAllGoals().mapNotNull { g ->
-            if (g.categoryName != GoalCategory.HEALTH_CONNECT.name || g.periodName != GoalPeriod.DAILY.name) return@mapNotNull null
-            val metric = g.healthMetricName?.let { runCatching { HealthMetricType.valueOf(it) }.getOrNull() } ?: return@mapNotNull null
-            CoachHealthGoalInput(metric, g.targetValue, atMost = g.comparisonName == GoalComparison.AT_MOST.name)
-        }
         val calendar = flowDao.getAllCalendarEvents().map {
             CoachCalendarInput(it.id, it.title, it.startEpochMillis, it.endEpochMillis, it.isAllDay, it.isCompleted)
         }
-        val history = flowDao.getAllDailyHistory()
-        val momentum = history.firstOrNull { it.epochDay == today }?.momentumScore
-        val tasksByDay = history.associate { it.epochDay to it.tasksCompletedCount }
+
+        val tasksByDay = tasks
+            .filter { it.isCompleted && it.completedAtMillis != null }
+            .groupingBy { Instant.ofEpochMilli(it.completedAtMillis!!).atZone(zone).toLocalDate().toEpochDay() }
+            .eachCount()
+
+        val completedTodayCount = tasksByDay[today] ?: 0
+        val dueTodayOpenCount = tasks.count { !it.isCompleted && it.dueEpochDay == today }
+        val totalToday = completedTodayCount + dueTodayOpenCount
+        val momentum = if (totalToday > 0) (completedTodayCount.toFloat() / totalToday.toFloat()).coerceIn(0f, 1f) else null
 
         val input = CoachInput(
             nowMillis = nowMillis,
             zone = zone,
             tasks = tasks,
-            healthGoals = healthGoals,
-            healthValues = resolveHealth(health, nowMillis),
             calendar = calendar,
             momentumToday = momentum,
             streakDays = streak(tasksByDay, today),
@@ -209,20 +202,6 @@ class CoachEngine(
         return Prepared(persona, decision, spotlight, prompt)
     }
 
-    /**
-     * Foreground callers pass a live snapshot which is cached. Background workers (which cannot
-     * read Health Connect) fall back to the cache; if it is stale we send no health data at all
-     * rather than misleading zeros.
-     */
-    private fun resolveHealth(live: HealthDailySnapshot?, nowMillis: Long): Map<HealthMetricType, Double>? {
-        if (live != null && live.isSdkAvailable && live.hasAnyPermission && live.lastSyncedMillis > 0L) {
-            store.saveHealth(live.metrics, live.lastSyncedMillis)
-            return live.metrics
-        }
-        val cached = store.loadHealth() ?: return null
-        return if (nowMillis - cached.second <= HEALTH_MAX_AGE_MILLIS) cached.first else null
-    }
-
     private fun streak(tasksByDay: Map<Long, Int>, today: Long): Int {
         var day = if ((tasksByDay[today] ?: 0) > 0) today else today - 1
         var n = 0
@@ -235,7 +214,6 @@ class CoachEngine(
         private const val HOUR = 3_600_000L
         private const val HISTORY_WINDOW_MILLIS = 3 * 24 * HOUR
         private const val LOG_RETENTION_MILLIS = 14 * 24 * HOUR
-        private const val HEALTH_MAX_AGE_MILLIS = 8 * HOUR
         private const val HARD_DAILY_CEILING = 60
     }
 }
