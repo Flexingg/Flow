@@ -426,7 +426,7 @@ fun FluidGlowingProgressBar(
                         )
 
                         // Comet core
-                        val cometCoreRadius = 4.5.dp.toPx() * ((effectivePulse - 1f) * 0.3f + 1f)
+                        val cometCoreRadius = 4.5.dp.toPx()
                         drawCircle(
                             color = Color.White,
                             radius = cometCoreRadius,
