@@ -1,178 +1,407 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Calendar agenda widget: a rendered glass bitmap with transparent tap targets laid over it.
-     Header = 56dp, each agenda row = 36dp (FlowCalendarWidgetProvider draws to the same grid). -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/cal_root"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cal_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="2dp">
+    android:background="@drawable/widget_card_bg"
+    android:orientation="vertical"
+    android:padding="14dp">
 
-    <ImageView
-        android:id="@+id/cal_canvas_image"
+    <!-- Header -->
+    <LinearLayout
+        android:id="@+id/cal_header"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="fitXY"
-        android:contentDescription="@string/calendar_widget_label" />
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="6dp">
+
+        <LinearLayout
+            android:id="@+id/cal_header_left"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingEnd="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.12"
+                android:text="TODAY"
+                android:textColor="@color/widget_accent"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/cal_date_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/cal_meta_label"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingStart="8dp"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/cal_btn_add"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/widget_plus_bg"
+            android:contentDescription="@string/cd_quick_add_task"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_add" />
+    </LinearLayout>
+
+    <!-- Up to 6 native agenda rows -->
+    <LinearLayout
+        android:id="@+id/cal_row_0"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="2dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/cal_bar_0"
+            android:layout_width="3.5dp"
+            android:layout_height="20dp"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_bar_pill" />
+
+        <TextView
+            android:id="@+id/cal_time_0"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/cal_title_0"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/cal_check_0"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="@string/calendar_widget_check"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_check_unchecked" />
+    </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/cal_row_1"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:background="@android:color/transparent">
+        android:layout_height="34dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="2dp"
+        android:visibility="gone">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:orientation="horizontal"
-            android:background="@android:color/transparent">
+        <ImageView
+            android:id="@+id/cal_bar_1"
+            android:layout_width="3.5dp"
+            android:layout_height="20dp"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_bar_pill" />
 
-            <FrameLayout
-                android:id="@+id/cal_btn_open_header"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
+        <TextView
+            android:id="@+id/cal_time_1"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="11sp" />
 
-            <FrameLayout
-                android:id="@+id/cal_btn_quick_capture"
-                android:layout_width="64dp"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/cd_quick_add_task"
-                android:background="@android:color/transparent" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/cal_row0"
-            android:layout_width="match_parent"
-            android:layout_height="36dp"
-            android:orientation="horizontal"
-            android:background="@android:color/transparent">
-
-            <FrameLayout
-                android:id="@+id/cal_row0_open"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/cal_row0_check"
-                android:layout_width="56dp"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/calendar_widget_check"
-                android:background="@android:color/transparent" />
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/cal_row1"
-            android:layout_width="match_parent"
-            android:layout_height="36dp"
-            android:orientation="horizontal"
-            android:background="@android:color/transparent">
-
-            <FrameLayout
-                android:id="@+id/cal_row1_open"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/cal_row1_check"
-                android:layout_width="56dp"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/calendar_widget_check"
-                android:background="@android:color/transparent" />
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/cal_row2"
-            android:layout_width="match_parent"
-            android:layout_height="36dp"
-            android:orientation="horizontal"
-            android:background="@android:color/transparent">
-
-            <FrameLayout
-                android:id="@+id/cal_row2_open"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/cal_row2_check"
-                android:layout_width="56dp"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/calendar_widget_check"
-                android:background="@android:color/transparent" />
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/cal_row3"
-            android:layout_width="match_parent"
-            android:layout_height="36dp"
-            android:orientation="horizontal"
-            android:background="@android:color/transparent">
-
-            <FrameLayout
-                android:id="@+id/cal_row3_open"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/cal_row3_check"
-                android:layout_width="56dp"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/calendar_widget_check"
-                android:background="@android:color/transparent" />
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/cal_row4"
-            android:layout_width="match_parent"
-            android:layout_height="36dp"
-            android:orientation="horizontal"
-            android:background="@android:color/transparent">
-
-            <FrameLayout
-                android:id="@+id/cal_row4_open"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/cal_row4_check"
-                android:layout_width="56dp"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/calendar_widget_check"
-                android:background="@android:color/transparent" />
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/cal_row5"
-            android:layout_width="match_parent"
-            android:layout_height="36dp"
-            android:orientation="horizontal"
-            android:background="@android:color/transparent">
-
-            <FrameLayout
-                android:id="@+id/cal_row5_open"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-
-            <FrameLayout
-                android:id="@+id/cal_row5_check"
-                android:layout_width="56dp"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/calendar_widget_check"
-                android:background="@android:color/transparent" />
-        </LinearLayout>
-
-        <FrameLayout
-            android:id="@+id/cal_btn_open_footer"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
+        <TextView
+            android:id="@+id/cal_title_1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@android:color/transparent" />
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/cal_check_1"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="@string/calendar_widget_check"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_check_unchecked" />
     </LinearLayout>
-</FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/cal_row_2"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="2dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/cal_bar_2"
+            android:layout_width="3.5dp"
+            android:layout_height="20dp"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_bar_pill" />
+
+        <TextView
+            android:id="@+id/cal_time_2"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/cal_title_2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/cal_check_2"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="@string/calendar_widget_check"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_check_unchecked" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/cal_row_3"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="2dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/cal_bar_3"
+            android:layout_width="3.5dp"
+            android:layout_height="20dp"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_bar_pill" />
+
+        <TextView
+            android:id="@+id/cal_time_3"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/cal_title_3"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/cal_check_3"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="@string/calendar_widget_check"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_check_unchecked" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/cal_row_4"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="2dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/cal_bar_4"
+            android:layout_width="3.5dp"
+            android:layout_height="20dp"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_bar_pill" />
+
+        <TextView
+            android:id="@+id/cal_time_4"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/cal_title_4"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/cal_check_4"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="@string/calendar_widget_check"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_check_unchecked" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/cal_row_5"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="2dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/cal_bar_5"
+            android:layout_width="3.5dp"
+            android:layout_height="20dp"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_bar_pill" />
+
+        <TextView
+            android:id="@+id/cal_time_5"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/cal_title_5"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/cal_check_5"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="@string/calendar_widget_check"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_check_unchecked" />
+    </LinearLayout>
+
+    <!-- Empty state -->
+    <TextView
+        android:id="@+id/cal_empty"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:maxLines="2"
+        android:text="Nothing scheduled today"
+        android:textColor="@color/widget_text_secondary"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <!-- Overflow footer -->
+    <TextView
+        android:id="@+id/cal_footer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:paddingStart="6dp"
+        android:paddingTop="4dp"
+        android:textColor="@color/widget_text_tertiary"
+        android:textSize="11sp"
+        android:visibility="gone" />
+</LinearLayout>

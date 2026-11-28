@@ -1,12 +1,9 @@
 package com.flow.todo.coach
 
-import com.flow.todo.domain.model.HealthMetricType
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
 
 /** Plain-data inputs so the builder is a pure function (and unit-testable on the JVM). */
@@ -18,12 +15,6 @@ data class CoachTaskInput(
     val isCompleted: Boolean,
     val completedAtMillis: Long?,
     val createdAtMillis: Long
-)
-
-data class CoachHealthGoalInput(
-    val metric: HealthMetricType,
-    val target: Double,
-    val atMost: Boolean = false
 )
 
 data class CoachCalendarInput(
@@ -39,9 +30,6 @@ data class CoachInput(
     val nowMillis: Long,
     val zone: ZoneId,
     val tasks: List<CoachTaskInput>,
-    val healthGoals: List<CoachHealthGoalInput>,
-    /** null when health data is unavailable or too stale to trust. */
-    val healthValues: Map<HealthMetricType, Double>?,
     val calendar: List<CoachCalendarInput>,
     val momentumToday: Float?,
     val streakDays: Int,
@@ -50,26 +38,8 @@ data class CoachInput(
 
 object CoachContextBuilder {
 
-    /** Metrics we never comment on: body weight and heart rate are sensitive and rarely actionable. */
-    private val NEVER_SPOTLIGHT = setOf(HealthMetricType.WEIGHT_KG, HealthMetricType.RESTING_HEART_RATE)
-
-    /** Metrics that accumulate across the day (so "pace" applies). Sleep is last night's total. */
-    private val NOT_PACED = setOf(HealthMetricType.SLEEP_HOURS)
-
-    /** Metrics worth mentioning even when the user has not set a goal for them. */
-    private val DEFAULT_GOALLESS = listOf(
-        HealthMetricType.STEPS,
-        HealthMetricType.ACTIVE_CALORIES,
-        HealthMetricType.EXERCISE_MINUTES,
-        HealthMetricType.SLEEP_HOURS,
-        HealthMetricType.HYDRATION_LITERS
-    )
-
     private const val DAY_MILLIS = 86_400_000L
     private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.US)
-
-    /** Fraction of a daily total a person would typically have reached by this time (7:00 -> 22:00). */
-    fun expectedPace(hourFraction: Double): Double = ((hourFraction - 7.0) / 15.0).coerceIn(0.0, 1.0)
 
     fun clean(raw: String, maxLen: Int = 70): String {
         val flat = raw.replace(Regex("[\\p{Cntrl}\\s]+"), " ").replace('"', '\'').trim()
@@ -169,28 +139,6 @@ object CoachContextBuilder {
             background += "Backlog: ${undated.size} open tasks with no due date"
         }
 
-        // ---- Health ----
-        val healthProgressRatios = mutableListOf<Double>()
-        val health = input.healthValues
-        if (input.sources.health) {
-            if (health == null) {
-                background += "Health data: unavailable or out of date (do not mention health numbers)"
-            } else {
-                val goalMetrics = input.healthGoals.filter { it.metric !in NEVER_SPOTLIGHT }
-                    .distinctBy { it.metric }
-                val goalless = DEFAULT_GOALLESS
-                    .filter { m -> goalMetrics.none { it.metric == m } && (health[m] ?: 0.0) > 0.0 }
-                    .map { CoachHealthGoalInput(it, it.defaultTarget, atMost = false) }
-
-                (goalMetrics.map { it to true } + goalless.map { it to false }).forEach { (goal, hasGoal) ->
-                    val value = health[goal.metric] ?: 0.0
-                    val topic = healthTopic(goal, value, hourFraction, hasGoal)
-                    candidates += topic.first
-                    if (hasGoal) topic.second?.let { healthProgressRatios += it }
-                }
-            }
-        }
-
         // ---- Calendar ----
         if (input.sources.calendar) {
             val endOfToday = startOfToday + DAY_MILLIS
@@ -243,14 +191,12 @@ object CoachContextBuilder {
             val denom = completedToday.size + dueToday.size + 0.5 * overdue.size
             if (input.sources.todayTasks && denom > 0.0) completedToday.size / denom else null
         }
-        val healthScore: Double? = healthProgressRatios.takeIf { it.isNotEmpty() }?.average()
         val momentum: Double? = if (input.sources.streakAndMomentum) input.momentumToday?.toDouble() else null
 
         var weighted = 0.0
         var weights = 0.0
-        taskScore?.let { weighted += it * 0.45; weights += 0.45 }
-        healthScore?.let { weighted += it * 0.35; weights += 0.35 }
-        momentum?.let { weighted += it.coerceIn(0.0, 1.0) * 0.20; weights += 0.20 }
+        taskScore?.let { weighted += it * 0.70; weights += 0.70 }
+        momentum?.let { weighted += it.coerceIn(0.0, 1.0) * 0.30; weights += 0.30 }
         val raw = if (weights > 0.0) weighted / weights else 0.5
         // Early in the day there is not enough evidence to call it good or bad.
         val confidence = ((hourFraction - 7.0) / 8.0).coerceIn(0.10, 1.0)
@@ -264,83 +210,6 @@ object CoachContextBuilder {
             candidates = candidates,
             background = background
         )
-    }
-
-    /**
-     * @return the topic and (for goal-backed metrics) a 0..1 "on pace" ratio feeding the day score.
-     */
-    private fun healthTopic(
-        goal: CoachHealthGoalInput,
-        value: Double,
-        hourFraction: Double,
-        hasGoal: Boolean
-    ): Pair<CoachTopic, Double?> {
-        val metric = goal.metric
-        val target = goal.target.takeIf { it > 0.0 } ?: metric.defaultTarget
-        val progress = value / target
-        val paced = metric !in NOT_PACED
-        val expected = if (paced) expectedPace(hourFraction) else 1.0
-        val shown = "${metric.label}: ${metric.formatValue(value)} of ${metric.formatValue(target)} ${metric.unit}" +
-            " (${(progress * 100).toInt()}%)"
-        val damp = if (hasGoal) 1.0 else 0.6 // un-goaled metrics are nice-to-mention, not nag-worthy
-
-        val status: TopicStatus
-        val urgency: Double
-        val fact: String
-        val ratio: Double?
-
-        if (goal.atMost) {
-            status = when {
-                value > target -> TopicStatus.OVER
-                progress >= 0.85 -> TopicStatus.BEHIND
-                else -> TopicStatus.ON_TRACK
-            }
-            urgency = when (status) {
-                TopicStatus.OVER -> 0.85
-                TopicStatus.BEHIND -> 0.5
-                else -> 0.15
-            }
-            fact = shown + when (status) {
-                TopicStatus.OVER -> " - limit exceeded"
-                TopicStatus.BEHIND -> " - close to the limit"
-                else -> " - within limit"
-            }
-            ratio = if (value > target) 0.3 else 1.0
-        } else {
-            val soonEnough = max(expected, 0.25)
-            if (value >= target) {
-                status = TopicStatus.DONE
-                urgency = 0.50
-                fact = "$shown - goal reached"
-            } else if (!paced) {
-                status = if (progress >= 0.85) TopicStatus.ON_TRACK else TopicStatus.BEHIND
-                urgency = if (status == TopicStatus.BEHIND) (if (hourFraction < 12) 0.5 else 0.3) else 0.2
-                fact = "$shown - last night's total"
-            } else {
-                status = when {
-                    progress >= expected + 0.10 -> TopicStatus.WINNING
-                    progress >= expected - 0.10 -> TopicStatus.ON_TRACK
-                    else -> TopicStatus.BEHIND
-                }
-                urgency = when (status) {
-                    TopicStatus.WINNING -> 0.35
-                    TopicStatus.ON_TRACK -> 0.20
-                    else -> min(0.95, 0.5 + (expected - progress).coerceAtLeast(0.0) * 0.8)
-                }
-                fact = "$shown - typical pace by now is about ${(expected * 100).toInt()}%"
-            }
-            ratio = min(1.0, progress / soonEnough)
-        }
-
-        return CoachTopic(
-            key = "health:${metric.name}",
-            type = TopicType.HEALTH,
-            label = metric.label,
-            fact = fact,
-            status = status,
-            urgency = urgency * damp,
-            snapshot = min(1.5, abs(progress))
-        ) to ratio
     }
 
     private fun humanMinutes(minutes: Long): String = when {

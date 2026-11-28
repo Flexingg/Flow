@@ -27,13 +27,13 @@
     </shortcut>
 
     <shortcut
-        android:shortcutId="shortcut_open_goals"
+        android:shortcutId="shortcut_open_calendar"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher_round"
-        android:shortcutShortLabel="@string/shortcut_goals_short"
-        android:shortcutLongLabel="@string/shortcut_goals_long">
+        android:shortcutShortLabel="@string/shortcut_calendar_short"
+        android:shortcutLongLabel="@string/shortcut_calendar_long">
         <intent
-            android:action="com.flow.todo.ACTION_OPEN_GOALS"
+            android:action="com.flow.todo.ACTION_OPEN_CALENDAR"
             android:targetPackage="com.flow.randall"
             android:targetClass="com.flow.todo.MainActivity" />
         <categories android:name="android.shortcut.conversation" />

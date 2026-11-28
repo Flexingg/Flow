@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.flow.todo.domain.model.HealthDailySnapshot
 import com.flow.todo.domain.model.TaskItem
 import com.flow.todo.domain.tasks.TaskSections
 import com.flow.todo.ui.components.FluidGlowingProgressBar
@@ -46,7 +45,6 @@ import com.flow.todo.ui.theme.FluidTheme
 @Composable
 fun TasksScreen(
     sections: TaskSections,
-    healthSnapshot: HealthDailySnapshot,
     completedTodayCount: Int,
     totalTodayCount: Int,
     dailyProgress: Float,
@@ -80,7 +78,6 @@ fun TasksScreen(
             onToggleSubtask = { sub -> onToggleSubtask(task.id, sub) },
             onAddSubtask = { sub -> onAddSubtask(task.id, sub) },
             onDeleteSubtask = { sub -> onDeleteSubtask(task.id, sub) },
-            healthSnapshot = healthSnapshot,
             onEdit = { editing = task },
             modifier = Modifier.padding(bottom = 2.dp)
         )
@@ -95,7 +92,7 @@ fun TasksScreen(
         onToggleCollapsed: (() -> Unit)? = null
     ) {
         if (tasks.isEmpty()) return
-        item(key = "header_$key") {
+        item(key = "header_$key", contentType = "section_header") {
             SectionHeader(
                 title = title,
                 count = tasks.size,
@@ -105,7 +102,11 @@ fun TasksScreen(
             )
         }
         if (!collapsed) {
-            items(tasks, key = { "${key}_${it.id}" }) { TaskItemRow(it) }
+            items(
+                items = tasks,
+                key = { "${key}_${it.id}" },
+                contentType = { "task_row" }
+            ) { TaskItemRow(it) }
         }
     }
 
@@ -114,17 +115,17 @@ fun TasksScreen(
         contentPadding = contentPadding,
         modifier = modifier.fillMaxSize().padding(horizontal = FluidSpacing.lg)
     ) {
-        item { Spacer(Modifier.height(FluidSpacing.sm)) }
+        item(key = "top_spacer", contentType = "spacer") { Spacer(Modifier.height(FluidSpacing.sm)) }
 
         if (coachCard != null) {
-            item(key = "ai_coach_card") {
+            item(key = "ai_coach_card", contentType = "coach_card") {
                 coachCard()
                 Spacer(Modifier.height(FluidSpacing.md))
             }
         }
 
         // Compact progress line
-        item(key = "today_progress") {
+        item(key = "today_progress", contentType = "progress_bar") {
             Column(Modifier.fillMaxWidth().padding(bottom = FluidSpacing.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -140,7 +141,7 @@ fun TasksScreen(
         }
 
         if (sections.openCount == 0) {
-            item(key = "empty") {
+            item(key = "empty", contentType = "empty_state") {
                 FluidInsetCard(Modifier.fillMaxWidth().clickable(onClick = onQuickAdd)) {
                     Text("All clear ✨", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                     Text("Tap + to add a task. Try \"pay rent friday\" or \"call mom tomorrow\".", fontSize = 13.sp, color = colors.textSecondary)
@@ -163,7 +164,7 @@ fun TasksScreen(
             collapsed = !showDone, onToggleCollapsed = { showDone = !showDone }
         )
 
-        item { Spacer(Modifier.height(96.dp)) }
+        item(key = "bottom_spacer", contentType = "spacer") { Spacer(Modifier.height(96.dp)) }
     }
 
     editing?.let { task ->

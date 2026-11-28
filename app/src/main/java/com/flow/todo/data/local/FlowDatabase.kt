@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [TaskEntity::class, ProjectEntity::class, GoalEntity::class, DailyHistoryEntity::class, CalendarEventEntity::class],
-    version = 9,
+    entities = [TaskEntity::class, CalendarEventEntity::class],
+    version = 10,
     exportSchema = false
 )
 abstract class FlowDatabase : RoomDatabase() {
@@ -15,6 +17,14 @@ abstract class FlowDatabase : RoomDatabase() {
     abstract fun flowDao(): FlowDao
 
     companion object {
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS goals")
+                db.execSQL("DROP TABLE IF EXISTS projects")
+                db.execSQL("DROP TABLE IF EXISTS daily_history")
+            }
+        }
+
         @Volatile
         private var INSTANCE: FlowDatabase? = null
 
@@ -25,6 +35,7 @@ abstract class FlowDatabase : RoomDatabase() {
                     FlowDatabase::class.java,
                     "flow_database"
                 )
+                    .addMigrations(MIGRATION_9_10)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { INSTANCE = it }

@@ -8,7 +8,6 @@ import com.flow.todo.coach.CoachSettings
 import com.flow.todo.coach.CoachTone
 import com.flow.todo.coach.CoachTrigger
 import com.flow.todo.coach.LlmProvider
-import com.flow.todo.domain.model.HealthMetricType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,9 +15,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Persists coach preferences, the latest message (for the card + widget), run counters, and a
- * small cache of the last foreground Health Connect snapshot (background workers cannot read
- * Health Connect without the background-read permission, so they reuse this).
+ * Persists coach preferences, the latest message (for the card + widget), and run counters.
  */
 class CoachSettingsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -57,28 +54,6 @@ class CoachSettingsStore(context: Context) {
     fun recordSuccess(epochDay: Long) = synchronized(lock) {
         val next = generatedToday(epochDay) + 1
         prefs.edit().putLong(KEY_COUNT_DAY, epochDay).putInt(KEY_COUNT, next).apply()
-    }
-
-    // ---- health cache ----
-
-    fun saveHealth(values: Map<HealthMetricType, Double>, asOfMillis: Long) {
-        val obj = JSONObject()
-        values.forEach { (k, v) -> obj.put(k.name, v) }
-        prefs.edit().putString(KEY_HEALTH, obj.toString()).putLong(KEY_HEALTH_AT, asOfMillis).apply()
-    }
-
-    /** @return cached values and when they were captured, or null if none. */
-    fun loadHealth(): Pair<Map<HealthMetricType, Double>, Long>? {
-        val raw = prefs.getString(KEY_HEALTH, null) ?: return null
-        val at = prefs.getLong(KEY_HEALTH_AT, 0L)
-        if (at <= 0L) return null
-        return runCatching {
-            val obj = JSONObject(raw)
-            val map = HealthMetricType.values().mapNotNull { m ->
-                if (obj.has(m.name)) m to obj.getDouble(m.name) else null
-            }.toMap()
-            map to at
-        }.getOrNull()
     }
 
     // ---- (de)serialization ----
@@ -133,7 +108,6 @@ class CoachSettingsStore(context: Context) {
                     sources = CoachDataSources(
                         todayTasks = src?.optBoolean("todayTasks", ds.todayTasks) ?: ds.todayTasks,
                         backlogTasks = src?.optBoolean("backlogTasks", ds.backlogTasks) ?: ds.backlogTasks,
-                        health = src?.optBoolean("health", ds.health) ?: ds.health,
                         calendar = src?.optBoolean("calendar", ds.calendar) ?: ds.calendar,
                         streakAndMomentum = src?.optBoolean("streak", ds.streakAndMomentum) ?: ds.streakAndMomentum
                     )
@@ -163,7 +137,6 @@ class CoachSettingsStore(context: Context) {
             JSONObject()
                 .put("todayTasks", s.sources.todayTasks)
                 .put("backlogTasks", s.sources.backlogTasks)
-                .put("health", s.sources.health)
                 .put("calendar", s.sources.calendar)
                 .put("streak", s.sources.streakAndMomentum)
         )
@@ -200,7 +173,5 @@ class CoachSettingsStore(context: Context) {
         const val KEY_LAST_ATTEMPT = "last_attempt_millis"
         const val KEY_COUNT_DAY = "count_day"
         const val KEY_COUNT = "count_today"
-        const val KEY_HEALTH = "health_cache_json"
-        const val KEY_HEALTH_AT = "health_cache_at"
     }
 }

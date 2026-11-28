@@ -33,10 +33,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -69,10 +65,8 @@ import com.flow.todo.domain.model.CloudSyncState
 import com.flow.todo.domain.model.CloudSyncStatus
 import com.flow.todo.domain.model.DEFAULT_MOMENTUM_STOPS_HEX
 import com.flow.todo.domain.model.FirebaseCloudConfig
-import com.flow.todo.domain.model.HealthDailySnapshot
 import com.flow.todo.domain.model.MOMENTUM_COLOR_SWATCHES
 import com.flow.todo.domain.model.MOMENTUM_PALETTE_PRESETS
-import com.flow.todo.domain.model.ShizukuStatus
 import com.flow.todo.ui.components.FluidFilterChip
 import com.flow.todo.ui.components.FluidInsetCard
 import com.flow.todo.ui.components.FluidPillButton
@@ -84,7 +78,6 @@ import com.flow.todo.ui.theme.FluidTheme
 import com.flow.todo.ui.theme.GlassLevel
 import com.flow.todo.ui.theme.MomentumSpectrum
 import com.flow.todo.ui.theme.fluidGlass
-import com.flow.todo.ui.theme.fluidInteractive
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,14 +86,6 @@ fun FluidSettingsSheet(
     onUpdatePreferences: ((AccessibilityPreferences) -> AccessibilityPreferences) -> Unit,
     onDismiss: () -> Unit,
     dailyProgress: Float = 0f,
-    shizukuStatus: ShizukuStatus = ShizukuStatus.NOT_INSTALLED,
-    lastSyncedSystemColorHex: String? = null,
-    healthSnapshot: HealthDailySnapshot = HealthDailySnapshot(),
-    onRequestShizukuPermission: () -> Unit = {},
-    onSyncSystemColorsNow: () -> Unit = {},
-    onRestoreSystemPalette: () -> Unit = {},
-    onRequestHealthPermissions: () -> Unit = {},
-    onRefreshHealthStats: () -> Unit = {},
     cloudSyncState: CloudSyncState = CloudSyncState(),
     onSignInWithGoogle: () -> Unit = {},
     onSignInWithEmail: (email: String, password: String, isSignUp: Boolean) -> Unit = { _, _, _ -> },
@@ -344,9 +329,9 @@ fun FluidSettingsSheet(
 
                 Spacer(modifier = Modifier.height(FluidSpacing.lg))
 
-                // Momentum Spectrum & Shizuku System UI Section
+                // Momentum Spectrum Section
                 Text(
-                    text = "MOMENTUM SPECTRUM & SHIZUKU SYSTEM UI",
+                    text = "MOMENTUM SPECTRUM",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
@@ -375,7 +360,7 @@ fun FluidSettingsSheet(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Morph app colors from Red → Purple → Blue → Yellow → Green as daily tasks & health goals progress",
+                                text = "Morph app colors from Red → Purple → Blue → Yellow → Green as daily tasks & calendar events progress",
                                 fontSize = 13.sp,
                                 color = FluidTheme.colors.textSecondary
                             )
@@ -728,119 +713,6 @@ fun FluidSettingsSheet(
                             accentColor = if (parsedHex != null) Color(parsedHex) else FluidTheme.colors.accent
                         )
                     }
-
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = FluidTheme.colors.divider,
-                        modifier = Modifier.padding(vertical = FluidSpacing.md)
-                    )
-
-                    // Toggle 2: Sync Android System UI Colors (Shizuku)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = FluidSpacing.md)) {
-                            Text(
-                                text = "Sync Android System UI Colors (Shizuku)",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = FluidTheme.colors.textPrimary
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Set system-wide Material You palette via Shizuku / WRITE_SECURE_SETTINGS",
-                                fontSize = 13.sp,
-                                color = FluidTheme.colors.textSecondary
-                            )
-                        }
-
-                        FluidStretchySwitch(
-                            checked = preferences.syncSystemColorsWithShizuku,
-                            onCheckedChange = { checked ->
-                                onUpdatePreferences { it.copy(syncSystemColorsWithShizuku = checked) }
-                            }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(FluidSpacing.sm))
-
-                    // Shizuku status banner
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fluidGlass(GlassLevel.THIN, FluidShapes.md)
-                            .padding(12.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (shizukuStatus.isReady) FluidTheme.colors.success
-                                            else FluidTheme.colors.warning
-                                        )
-                                )
-                                Text(
-                                    text = shizukuStatus.label,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (shizukuStatus.isReady) FluidTheme.colors.success else FluidTheme.colors.textPrimary
-                                )
-                            }
-                            Text(
-                                text = shizukuStatus.description,
-                                fontSize = 12.sp,
-                                color = FluidTheme.colors.textSecondary
-                            )
-                            if (lastSyncedSystemColorHex != null) {
-                                Text(
-                                    text = "Last Synced Palette: #$lastSyncedSystemColorHex",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = FluidTheme.colors.accent
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(FluidSpacing.sm))
-
-                    // Action buttons row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (!shizukuStatus.isReady) {
-                            FluidPillButton(
-                                text = "Authorize Shizuku",
-                                onClick = onRequestShizukuPermission,
-                                isPrimary = true,
-                                leadingIcon = Icons.Rounded.Security,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        } else {
-                            FluidPillButton(
-                                text = "Sync System UI Now",
-                                onClick = onSyncSystemColorsNow,
-                                isPrimary = true,
-                                leadingIcon = Icons.Rounded.Palette,
-                                modifier = Modifier.weight(1f)
-                            )
-                            FluidPillButton(
-                                text = "Restore Wallpaper Palette",
-                                onClick = onRestoreSystemPalette,
-                                isPrimary = false,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(FluidSpacing.lg))
@@ -890,79 +762,6 @@ fun FluidSettingsSheet(
 
                     Spacer(modifier = Modifier.height(FluidSpacing.lg))
                 }
-
-                // Health Connect Integration Section
-                Text(
-                    text = "HEALTH CONNECT INTEGRATION",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    color = FluidTheme.colors.textTertiary,
-                    modifier = Modifier.align(Alignment.Start)
-                )
-
-                Spacer(modifier = Modifier.height(FluidSpacing.xs))
-
-                FluidInsetCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(FluidTheme.colors.accent.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Favorite,
-                                contentDescription = null,
-                                tint = FluidTheme.colors.accent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Health Connect Permissions",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = FluidTheme.colors.textPrimary
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "${healthSnapshot.grantedPermissionCount} / ${healthSnapshot.totalPermissionCount} Health Connect permissions granted",
-                                fontSize = 13.sp,
-                                color = if (healthSnapshot.hasAllPermissions) FluidTheme.colors.success else FluidTheme.colors.textSecondary
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(FluidSpacing.md))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FluidPillButton(
-                            text = "Grant All Health Permissions",
-                            onClick = onRequestHealthPermissions,
-                            isPrimary = !healthSnapshot.hasAllPermissions,
-                            leadingIcon = Icons.Rounded.Favorite,
-                            modifier = Modifier.weight(1f)
-                        )
-                        FluidPillButton(
-                            text = "Refresh Biometrics",
-                            onClick = onRefreshHealthStats,
-                            isPrimary = false,
-                            leadingIcon = Icons.Rounded.Refresh,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(FluidSpacing.lg))
 
                 // Google Account & Cloud Firestore Sync Section
                 Text(
@@ -1605,7 +1404,7 @@ fun FluidSettingsSheet(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Flow • Tasks, Calendar & Goals",
+                        text = "Flow • Tasks & Calendar",
                         fontSize = 11.sp,
                         color = FluidTheme.colors.textTertiary
                     )

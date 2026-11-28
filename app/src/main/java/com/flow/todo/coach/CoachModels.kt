@@ -67,7 +67,6 @@ enum class CoachTrigger(val label: String, val description: String) {
 data class CoachDataSources(
     val todayTasks: Boolean = true,
     val backlogTasks: Boolean = true,
-    val health: Boolean = true,
     val calendar: Boolean = true,
     val streakAndMomentum: Boolean = true
 )
@@ -150,7 +149,6 @@ data class ToneDecision(
 )
 
 enum class TopicType(val label: String, val cooldownHours: Double) {
-    HEALTH("Health", 3.0),
     TASK_TODAY("Today's task", 4.0),
     TASK_BACKLOG("Backlog", 24.0),
     CALENDAR("Calendar", 2.0),
@@ -165,7 +163,7 @@ enum class TopicStatus { DONE, WINNING, ON_TRACK, BEHIND, OVER, OVERDUE, DUE_SOO
  * so the coach doesn't keep nagging about the same thing.
  */
 data class CoachTopic(
-    /** Stable identity used in the log, e.g. "health:STEPS", "task:<uuid>", "cal:<id>", "general:inbox". */
+    /** Stable identity used in the log, e.g. "task:<uuid>", "cal:<id>", "general:backlog". */
     val key: String,
     val type: TopicType,
     val label: String,

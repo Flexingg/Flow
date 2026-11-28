@@ -1,14 +1,8 @@
 package com.flow.todo.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -38,10 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Inbox
-import androidx.compose.material.icons.rounded.TrackChanges
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,10 +68,10 @@ import kotlin.math.roundToInt
 /**
  * ColorOS 17 Floating Island Navigation Bar:
  * - Horizontally inset 20.dp, floating 16.dp above navigation bar insets
- * - Left pill island displaying FlowTab items with sliding spring-morphing indicator and swipe support
+ * - Left pill island displaying FlowTab items (Tasks & Calendar) with sliding spring-morphing indicator and swipe support
  * - Bubbly tab icon scaling and bounce offset
  * - Pop-in/pop-out due-today badge on the Tasks tab
- * - Detached 60.dp circular glass '+' Quick-Capture button with breathing halo glow and bubbly press physics
+ * - Detached 60.dp circular glass '+' Quick-Capture button with static subtle halo glow (0% idle GPU) and bubbly press physics
  */
 @Composable
 fun FluidIslandNavBar(
@@ -181,7 +171,7 @@ fun FluidIslandNavBar(
                                     lastHapticIndex = index
                                 },
                                 onDragEnd = {
-                                    val finalIndex = (lastHapticIndex).coerceIn(0, tabCount - 1)
+                                    val finalIndex = lastHapticIndex.coerceIn(0, tabCount - 1)
                                     if (finalIndex != selectedTab.ordinal) {
                                         onTabSelected(tabs[finalIndex])
                                     }
@@ -207,17 +197,17 @@ fun FluidIslandNavBar(
                         },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    tabs.forEachIndexed { index, tab ->
+                    tabs.forEach { tab ->
                         val isSelected = tab == selectedTab
                         val tabInteractionSource = remember { MutableInteractionSource() }
 
                         val iconScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.18f else 0.92f,
+                            targetValue = if (isSelected) 1.15f else 0.94f,
                             animationSpec = FluidSprings.bubbly(isReducedMotion),
                             label = "tabIconScale_${tab.name}"
                         )
                         val iconOffsetY by animateDpAsState(
-                            targetValue = if (isSelected) (-2).dp else 0.dp,
+                            targetValue = if (isSelected) (-1).dp else 0.dp,
                             animationSpec = FluidSprings.bubbly(isReducedMotion),
                             label = "tabIconOffset_${tab.name}"
                         )
@@ -245,7 +235,6 @@ fun FluidIslandNavBar(
                                     val icon = when (tab) {
                                         FlowTab.TASKS -> Icons.Rounded.CheckCircle
                                         FlowTab.CALENDAR -> Icons.Rounded.CalendarMonth
-                                        FlowTab.GOALS -> Icons.Rounded.TrackChanges
                                     }
 
                                     Icon(
@@ -287,9 +276,8 @@ fun FluidIslandNavBar(
                                     }
                                 }
 
-                                val label = tab.label
                                 Text(
-                                    text = label,
+                                    text = tab.label,
                                     color = if (isSelected) colors.accent else colors.textSecondary,
                                     fontSize = 11.sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
@@ -305,56 +293,27 @@ fun FluidIslandNavBar(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        // Circular Glass Quick-Capture Button with breathing halo glow and bubbly press scale
-        val haloTransition = rememberInfiniteTransition(label = "quickAddHaloTransition")
-        val haloAlpha by haloTransition.animateFloat(
-            initialValue = if (colors.isDark) 0.20f else 0.28f,
-            targetValue = if (colors.isDark) 0.50f else 0.58f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "quickAddHaloAlpha"
-        )
-        val haloScale by haloTransition.animateFloat(
-            initialValue = 1.0f,
-            targetValue = 1.16f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "quickAddHaloScale"
-        )
+        // Circular Glass Quick-Capture Button with crisp static subtle halo and bubbly press physics
+        val staticHaloAlpha = if (colors.isDark) 0.30f else 0.36f
 
         Box(
-            modifier = Modifier.size(60.dp),
+            modifier = Modifier
+                .size(60.dp)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                colors.accent.copy(alpha = staticHaloAlpha),
+                                colors.accent.copy(alpha = staticHaloAlpha * 0.25f),
+                                Color.Transparent
+                            ),
+                            radius = size.width * 0.72f
+                        ),
+                        radius = size.width * 0.72f
+                    )
+                },
             contentAlignment = Alignment.Center
         ) {
-            if (!isReducedMotion) {
-                Box(
-                    modifier = Modifier
-                        .size(60.dp)
-                        .graphicsLayer {
-                            scaleX = haloScale
-                            scaleY = haloScale
-                            alpha = haloAlpha
-                        }
-                        .drawBehind {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        colors.accent.copy(alpha = 0.50f),
-                                        colors.accent.copy(alpha = 0.15f),
-                                        Color.Transparent
-                                    ),
-                                    radius = size.width * 0.70f
-                                ),
-                                radius = size.width * 0.70f
-                            )
-                        }
-                )
-            }
-
             Box(
                 modifier = Modifier
                     .size(60.dp)

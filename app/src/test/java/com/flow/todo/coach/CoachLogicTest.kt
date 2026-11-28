@@ -1,6 +1,5 @@
 package com.flow.todo.coach
 
-import com.flow.todo.domain.model.HealthMetricType
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -20,13 +19,11 @@ class CoachLogicTest {
     private fun input(
         hour: Int,
         tasks: List<CoachTaskInput> = emptyList(),
-        health: Map<HealthMetricType, Double>? = null,
-        goals: List<CoachHealthGoalInput> = emptyList(),
         calendar: List<CoachCalendarInput> = emptyList(),
         momentum: Float? = null,
         streak: Int = 0,
         sources: CoachDataSources = CoachDataSources()
-    ) = CoachInput(millis(hour), zone, tasks, goals, health, calendar, momentum, streak, sources)
+    ) = CoachInput(millis(hour), zone, tasks, calendar, momentum, streak, sources)
 
     private fun task(
         id: String,
@@ -37,50 +34,6 @@ class CoachLogicTest {
     ) = CoachTaskInput(id, "Task $id", due, flagged, done, if (done) millis(10) else null, created)
 
     // ---------- context builder ----------
-
-    @Test fun stepsBehindPaceIsUrgentAndDoneIsNot() {
-        val goals = listOf(CoachHealthGoalInput(HealthMetricType.STEPS, 10_000.0))
-        val behind = CoachContextBuilder.build(
-            input(hour = 17, health = mapOf(HealthMetricType.STEPS to 2_000.0), goals = goals)
-        ).candidates.single { it.key == "health:STEPS" }
-        assertEquals(TopicStatus.BEHIND, behind.status)
-        assertTrue(behind.urgency > 0.6)
-
-        val done = CoachContextBuilder.build(
-            input(hour = 17, health = mapOf(HealthMetricType.STEPS to 10_500.0), goals = goals)
-        ).candidates.single { it.key == "health:STEPS" }
-        assertEquals(TopicStatus.DONE, done.status)
-    }
-
-    @Test fun healthAtMostGoalOverLimit() {
-        val goals = listOf(CoachHealthGoalInput(HealthMetricType.SUGAR_GRAMS, 30.0, atMost = true))
-        val topic = CoachContextBuilder.build(
-            input(hour = 15, health = mapOf(HealthMetricType.SUGAR_GRAMS to 45.0), goals = goals)
-        ).candidates.single { it.key == "health:SUGAR_GRAMS" }
-        assertEquals(TopicStatus.OVER, topic.status)
-    }
-
-    @Test fun staleOrMissingHealthProducesNoHealthTopics() {
-        val ctx = CoachContextBuilder.build(
-            input(hour = 15, health = null, goals = listOf(CoachHealthGoalInput(HealthMetricType.STEPS, 8000.0)))
-        )
-        assertTrue(ctx.candidates.none { it.type == TopicType.HEALTH })
-        assertTrue(ctx.background.any { it.contains("Health data") })
-    }
-
-    @Test fun weightAndHeartRateAreNeverSpotlighted() {
-        val goals = listOf(
-            CoachHealthGoalInput(HealthMetricType.WEIGHT_KG, 70.0),
-            CoachHealthGoalInput(HealthMetricType.RESTING_HEART_RATE, 60.0)
-        )
-        val ctx = CoachContextBuilder.build(
-            input(
-                hour = 12, goals = goals,
-                health = mapOf(HealthMetricType.WEIGHT_KG to 90.0, HealthMetricType.RESTING_HEART_RATE to 80.0)
-            )
-        )
-        assertTrue(ctx.candidates.isEmpty())
-    }
 
     @Test fun overdueOutranksDueToday() {
         val ctx = CoachContextBuilder.build(
@@ -97,8 +50,7 @@ class CoachLogicTest {
             input(
                 hour = 11,
                 tasks = listOf(task("a"), task("n", due = null)),
-                health = mapOf(HealthMetricType.STEPS to 100.0),
-                sources = CoachDataSources(todayTasks = false, backlogTasks = false, health = false, calendar = false, streakAndMomentum = false)
+                sources = CoachDataSources(todayTasks = false, backlogTasks = false, calendar = false, streakAndMomentum = false)
             )
         )
         assertTrue(ctx.candidates.isEmpty())
@@ -144,36 +96,36 @@ class CoachLogicTest {
 
     @Test fun recentlyCommentedTopicYieldsToFreshOne() {
         val now = millis(14)
-        val steps = topic("health:STEPS", TopicType.HEALTH, 0.9)
+        val cal = topic("cal:standup", TopicType.CALENDAR, 0.9)
         val task = topic("task:1", TopicType.TASK_TODAY, 0.5)
-        val picked = TopicSelector.pick(listOf(steps, task), listOf(log("health:STEPS", TopicType.HEALTH, 0.5, now)), now, Random(1))
+        val picked = TopicSelector.pick(listOf(cal, task), listOf(log("cal:standup", TopicType.CALENDAR, 0.5, now)), now, Random(1))
         assertEquals("task:1", picked.first().key)
     }
 
     @Test fun cooledDownTopicReturns() {
         val now = millis(14)
-        val steps = topic("health:STEPS", TopicType.HEALTH, 0.9)
+        val cal = topic("cal:standup", TopicType.CALENDAR, 0.9)
         val task = topic("task:1", TopicType.TASK_TODAY, 0.3)
-        val picked = TopicSelector.pick(listOf(steps, task), listOf(log("health:STEPS", TopicType.HEALTH, 6.0, now)), now, Random(1))
-        assertEquals("health:STEPS", picked.first().key)
+        val picked = TopicSelector.pick(listOf(cal, task), listOf(log("cal:standup", TopicType.CALENDAR, 6.0, now)), now, Random(1))
+        assertEquals("cal:standup", picked.first().key)
     }
 
     @Test fun materialChangeRequalifiesCoolingTopic() {
         val now = millis(14)
-        val steps = topic("health:STEPS", TopicType.HEALTH, 0.6, TopicStatus.DONE, snap = 1.0)
-        val other = topic("task:1", TopicType.TASK_TODAY, 0.45)
-        val history = listOf(log("health:STEPS", TopicType.HEALTH, 0.4, now, TopicStatus.BEHIND, snap = 0.5))
-        val picked = TopicSelector.pick(listOf(steps, other), history, now, Random(1))
-        assertEquals("health:STEPS", picked.first().key)
+        val taskDone = topic("task:1", TopicType.TASK_TODAY, 0.6, TopicStatus.DONE, snap = 1.0)
+        val other = topic("cal:1", TopicType.CALENDAR, 0.45)
+        val history = listOf(log("task:1", TopicType.TASK_TODAY, 0.4, now, TopicStatus.DUE_SOON, snap = 0.0))
+        val picked = TopicSelector.pick(listOf(taskDone, other), history, now, Random(1))
+        assertEquals("task:1", picked.first().key)
     }
 
     @Test fun neverSpotlightsSameTopicRepeatedlyInARow() {
         var now = millis(9)
         val candidates = listOf(
-            topic("health:STEPS", TopicType.HEALTH, 0.8),
-            topic("task:1", TopicType.TASK_TODAY, 0.7),
+            topic("task:1", TopicType.TASK_TODAY, 0.8),
             topic("task:2", TopicType.TASK_BACKLOG, 0.4),
-            topic("cal:1", TopicType.CALENDAR, 0.5)
+            topic("cal:1", TopicType.CALENDAR, 0.6),
+            topic("general:streak", TopicType.GENERAL, 0.5)
         )
         val history = mutableListOf<CoachLogEntry>()
         val sequence = mutableListOf<String>()
@@ -191,8 +143,8 @@ class CoachLogicTest {
 
     @Test fun emptyWhenEverythingCovered() {
         val now = millis(14)
-        val steps = topic("health:STEPS", TopicType.HEALTH, 0.2, TopicStatus.ON_TRACK, snap = 0.5)
-        val picked = TopicSelector.pick(listOf(steps), listOf(log("health:STEPS", TopicType.HEALTH, 0.1, now, TopicStatus.ON_TRACK, 0.5)), now, Random(1))
+        val cal = topic("cal:1", TopicType.CALENDAR, 0.2, TopicStatus.ON_TRACK, snap = 0.5)
+        val picked = TopicSelector.pick(listOf(cal), listOf(log("cal:1", TopicType.CALENDAR, 0.1, now, TopicStatus.ON_TRACK, 0.5)), now, Random(1))
         assertTrue(picked.isEmpty())
     }
 
@@ -200,9 +152,9 @@ class CoachLogicTest {
         val now = millis(14)
         val picked = TopicSelector.pick(
             listOf(
-                topic("health:STEPS", TopicType.HEALTH, 0.9),
-                topic("health:SLEEP_HOURS", TopicType.HEALTH, 0.88),
-                topic("task:1", TopicType.TASK_TODAY, 0.85)
+                topic("task:1", TopicType.TASK_TODAY, 0.9),
+                topic("task:2", TopicType.TASK_TODAY, 0.88),
+                topic("cal:1", TopicType.CALENDAR, 0.85)
             ), emptyList(), now, Random(2)
         )
         assertEquals(2, picked.size)
@@ -247,17 +199,17 @@ class CoachLogicTest {
     // ---------- prompt ----------
 
     @Test fun promptContainsSpotlightPersonaAndSafetyRules() {
+        val ev = CoachCalendarInput("e1", "Standup", millis(15, 20), millis(15, 50), false, false)
         val ctx = CoachContextBuilder.build(
-            input(hour = 15, tasks = listOf(task("a")), health = mapOf(HealthMetricType.STEPS to 1000.0),
-                goals = listOf(CoachHealthGoalInput(HealthMetricType.STEPS, 10_000.0)))
+            input(hour = 15, tasks = listOf(task("a")), calendar = listOf(ev))
         )
-        val spot = ctx.candidates.filter { it.key == "health:STEPS" }
+        val spot = ctx.candidates.filter { it.key == "cal:e1" }
         val decision = ToneSelector.select(sergeant, ctx.dayScore, 60, 0, Random(1))
         val p = PromptBuilder.build(sergeant, decision, ctx, spot, listOf("Task: Task a"), 160)
         assertTrue(p.system.contains("Drill Sergeant"))
         assertTrue(p.system.contains("Fully commit to its voice"))
         assertTrue(p.user.contains("SPOTLIGHT"))
-        assertTrue(p.user.contains("Steps: 1,000 of 10,000"))
+        assertTrue(p.user.contains("Standup"))
         assertTrue(p.user.contains("Task: Task a"))
     }
 

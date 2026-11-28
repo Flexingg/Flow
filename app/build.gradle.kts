@@ -79,7 +79,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             signingConfig = if (releaseKeystore != null) {
                 signingConfigs.getByName("release")
             } else {
@@ -143,14 +148,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
-
-    // Haze
-    implementation(libs.haze)
-
-    // Health Connect & Shizuku
-    implementation(libs.androidx.health.connect)
-    implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
 
     // Firebase Auth, Cloud Firestore & Google Sign-In
     implementation(platform(libs.firebase.bom))

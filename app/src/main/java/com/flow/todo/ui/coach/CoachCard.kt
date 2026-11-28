@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flow.todo.coach.data.CoachController
-import com.flow.todo.domain.model.HealthDailySnapshot
 import com.flow.todo.ui.components.FluidInsetCard
 import com.flow.todo.ui.components.FluidPillButton
 import com.flow.todo.ui.theme.FluidShapes
@@ -47,7 +46,6 @@ import kotlinx.coroutines.delay
 @Composable
 fun CoachCard(
     controller: CoachController,
-    healthSnapshot: HealthDailySnapshot,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -98,7 +96,7 @@ fun CoachCard(
                 }
             }
             IconButton(
-                onClick = { controller.refreshNow(healthSnapshot) },
+                onClick = { controller.refreshNow() },
                 enabled = !status.isGenerating,
                 modifier = Modifier.size(36.dp)
             ) {
