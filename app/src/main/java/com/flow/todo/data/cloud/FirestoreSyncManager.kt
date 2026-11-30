@@ -36,7 +36,8 @@ import java.util.UUID
 
 class FirestoreSyncManager(
     private val context: Context,
-    private val repository: FlowRepository
+    private val repository: FlowRepository,
+    attachListeners: Boolean = true
 ) {
     private val sharedPreferences: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -99,7 +100,7 @@ class FirestoreSyncManager(
         )
         state = _state.asStateFlow()
 
-        if (isReady && !resolvedUid.isNullOrBlank()) {
+        if (attachListeners && isReady && !resolvedUid.isNullOrBlank()) {
             startRealtimeListeners(resolvedUid)
         }
     }
@@ -487,11 +488,17 @@ class FirestoreSyncManager(
         val syncKey = getCurrentSyncKey() ?: return
         if (!ensureFirebaseInitialized()) return
         syncScope.launch {
-            runCatching {
-                FirebaseFirestore.getInstance().collection("users").document(syncKey)
-                    .collection("tasks").document(task.id)
-                    .set(taskToMap(task)).await()
-            }
+            pushTaskNow(task)
+        }
+    }
+
+    suspend fun pushTaskNow(task: TaskItem) {
+        val syncKey = getCurrentSyncKey() ?: return
+        if (!ensureFirebaseInitialized()) return
+        runCatching {
+            FirebaseFirestore.getInstance().collection("users").document(syncKey)
+                .collection("tasks").document(task.id)
+                .set(taskToMap(task)).await()
         }
     }
 

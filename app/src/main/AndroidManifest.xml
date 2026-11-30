@@ -68,6 +68,26 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- Zero-flash Deep Link & Custom Intent Entry Point (e.g. Omalauncher omni search) -->
+        <activity
+            android:name=".system.QuickAddActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="flow" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.flow.todo.ACTION_ADD_TASK" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- Living Flow Interactive Home Screen & Lock Screen Glass Widget -->
         <receiver
             android:name=".widget.FlowGlassWidgetProvider"

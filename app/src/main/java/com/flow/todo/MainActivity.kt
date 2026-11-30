@@ -105,7 +105,8 @@ class MainActivity : ComponentActivity() {
         captureLaunchedExternally = intent.action in CAPTURE_ACTIONS
         when (intent.action) {
             FlowGlassWidgetProvider.ACTION_QUICK_CAPTURE -> {
-                viewModel.openQuickCaptureWithDraft(initialTitle = "", autoStartVoice = false)
+                val draft = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+                viewModel.openQuickCaptureWithDraft(initialTitle = draft, autoStartVoice = false)
             }
             FlowGlassWidgetProvider.ACTION_VOICE_CAPTURE -> {
                 viewModel.openQuickCaptureWithDraft(initialTitle = "", autoStartVoice = true)
