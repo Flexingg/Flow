@@ -2,10 +2,12 @@ package com.flow.todo.data.local
 
 import android.content.Context
 import androidx.room.Database
+import androidx.room.InvalidationTracker
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.flow.todo.launcher.LauncherDataProvider
 
 @Database(
     entities = [TaskEntity::class, CalendarEventEntity::class],
@@ -38,7 +40,15 @@ abstract class FlowDatabase : RoomDatabase() {
                     .addMigrations(MIGRATION_9_10)
                     .fallbackToDestructiveMigration()
                     .build()
-                    .also { INSTANCE = it }
+                    .also { db ->
+                        // Every write to tasks or events, from the app, its widgets, quick add or sync, tells
+                        // launchers showing Flow's summary to read it again.
+                        val app = context.applicationContext
+                        db.invalidationTracker.addObserver(object : InvalidationTracker.Observer(arrayOf("tasks", "calendar_events")) {
+                            override fun onInvalidated(tables: Set<String>) = LauncherDataProvider.dataChanged(app)
+                        })
+                        INSTANCE = db
+                    }
             }
         }
     }

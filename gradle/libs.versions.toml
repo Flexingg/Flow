@@ -13,6 +13,7 @@ playServicesAuth = "21.2.0"
 workManager = "2.9.1"
 googleServices = "4.4.2"
 junit = "4.13.2"
+orgJson = "20240303"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -51,6 +52,8 @@ play-services-auth = { group = "com.google.android.gms", name = "play-services-a
 # WorkManager (AI Coach background triggers) & unit tests
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+# Android's org.json is a stub in JVM unit tests; the real one checks the launcher summary
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

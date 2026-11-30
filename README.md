@@ -23,3 +23,27 @@ All widgets use native Android `RemoteViews` with Material You dynamic color tok
 - **Flow Tasks** (`FlowGlassWidgetProvider`): Adaptive 1–5 row task list with 1-tap check-off from the home screen, overdue/today status pills, and `+` Quick Capture.
 - **Flow Calendar** (`FlowCalendarWidgetProvider`): Today's agenda (calendar events with calendar colors and "Now" highlight + due/overdue tasks) with 1-tap check-off. Agenda logic lives in `widget/agenda/CalendarAgenda.kt` (unit-tested).
 - **AI Coach** (`FlowCoachWidgetProvider`): Optional bring-your-own-key LLM persona card (completely dormant at zero cost when disabled).
+
+### In launcher widgets (Omalauncher)
+
+Launchers can show your tasks in widgets of their own. In [Omalauncher](https://github.com/Flexingg/omalauncher), a widget reads them with `source fl = android.app("com.flow.randall")`, and the launcher ships `examples/flow.owl` as a starting point. It reads Flow's own database on the phone: no account, cloud sync or network.
+
+No launcher can read anything until you allow it. The first time one asks, it shows up in **Settings → Launchers**; turn it on there (`flow://settings` opens Settings). Flow has no app lock, so a launcher you allowed always gets the summary. Launchers showing it are told to read it again whenever a task or event changes, from the app, its widgets, quick add or sync.
+
+What a launcher gets (`fl.data`), version 1. Dates are the phone's local `YYYY-MM-DD`; times are Unix seconds:
+
+| field | |
+|---|---|
+| `v` | `1` |
+| `date` | today, the day the counts are for |
+| `open` | open tasks in all |
+| `overdue`, `today`, `upcoming`, `noDate` | open tasks by section, as the Tasks tab groups them |
+| `flagged` | open flagged tasks |
+| `doneToday` | tasks checked off today |
+| `eventsToday`, `eventsDone` | today's events in Flow's calendar, and how many are checked off |
+| `progress` | today's ring in the app, 0 to 1: tasks done today and events checked off, of today's and overdue tasks, those done today and today's events |
+| `tasks` | up to 20 open tasks, overdue first, then today, upcoming and those without a date: `{id, title, due, when, overdue, flagged, recurring, subtasks, subtasksDone}`. `due` is the date or null; `when` the label the app shows, like `Today`, `Tomorrow`, `2d overdue`, or null |
+| `events` | up to 20 of today's events, all-day first: `{title, start, end, allDay, done, color, calendar, location}`; `color` is `#rrggbb` |
+| `links` | `flow://` links for a widget's taps: `tasks`, `calendar`, `add` (Quick Capture), `voice`, `settings` |
+
+The provider also gives `updated`, when a task or event last changed. Fields are only ever added. It's served by `LauncherDataProvider` (authority `com.flow.randall.omalauncher`), following Omalauncher's `docs/APP_DATA.md`.

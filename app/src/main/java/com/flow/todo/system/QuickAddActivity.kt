@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
  *
  * Instant-add requests save the task directly to Room, refresh home-screen widgets, best-effort
  * push to Firestore, show a confirmation Toast, and finish immediately without flashing the app UI.
- * Interactive routes (`flow://capture`, `flow://voice`, `flow://today`, `flow://calendar`, or an
+ * Interactive routes (`flow://capture`, `flow://voice`, `flow://today`, `flow://calendar`, `flow://settings`, or an
  * empty `flow://add`) forward cleanly to [MainActivity].
  */
 class QuickAddActivity : Activity() {
@@ -92,6 +92,7 @@ class QuickAddActivity : Activity() {
 
             FlowDeepLinkCommand.OpenToday -> forwardToMain(FlowGlassWidgetProvider.ACTION_OPEN_TODAY)
             FlowDeepLinkCommand.OpenCalendar -> forwardToMain(FlowCalendarWidgetProvider.ACTION_OPEN_CALENDAR)
+            FlowDeepLinkCommand.OpenSettings -> forwardToMain(MainActivity.ACTION_OPEN_SETTINGS)
         }
     }
 

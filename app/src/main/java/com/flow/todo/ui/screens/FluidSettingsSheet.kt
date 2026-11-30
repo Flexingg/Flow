@@ -329,6 +329,11 @@ fun FluidSettingsSheet(
 
                 Spacer(modifier = Modifier.height(FluidSpacing.lg))
 
+                // Launchers allowed to show Flow in their widgets (Omalauncher's android.app)
+                LaunchersSection()
+
+                Spacer(modifier = Modifier.height(FluidSpacing.lg))
+
                 // Momentum Spectrum Section
                 Text(
                     text = "MOMENTUM SPECTRUM",
