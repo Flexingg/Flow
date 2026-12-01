@@ -21,6 +21,7 @@ sealed class FlowDeepLinkCommand {
 
     data object OpenToday : FlowDeepLinkCommand()
     data object OpenCalendar : FlowDeepLinkCommand()
+    data object OpenSettings : FlowDeepLinkCommand()
 }
 
 /**
@@ -32,6 +33,7 @@ sealed class FlowDeepLinkCommand {
  * - `flow://voice` (opens Quick Capture with voice dictation)
  * - `flow://today` (opens Tasks tab)
  * - `flow://calendar` (opens Calendar tab)
+ * - `flow://settings` (opens Settings, where launchers are allowed to read Flow's summary)
  *
  * Supported custom intent action:
  * - `com.flow.todo.ACTION_ADD_TASK` with extras `title` / `text` / `q` / `android.intent.extra.TEXT`,
@@ -202,6 +204,7 @@ object FlowDeepLink {
                 autoStartVoice = true
             )
             "calendar", "cal" -> FlowDeepLinkCommand.OpenCalendar
+            "settings" -> FlowDeepLinkCommand.OpenSettings
             "today", "tasks", "" -> FlowDeepLinkCommand.OpenToday
             else -> FlowDeepLinkCommand.OpenToday
         }

@@ -135,6 +135,13 @@
                 android:resource="@xml/flow_coach_widget_info" />
         </receiver>
 
+        <!-- Flow's summary for launcher widgets (Omalauncher's android.app), only for launchers the user allows in
+             Settings. Contract: docs/APP_DATA.md in Omalauncher's repository. -->
+        <provider
+            android:name=".launcher.LauncherDataProvider"
+            android:authorities="${applicationId}.omalauncher"
+            android:exported="true" />
+
         <!-- Android Quick Settings Tile for Tasks & 1-Tap Quick Capture -->
         <service
             android:name=".system.FlowQuickSettingsTileService"

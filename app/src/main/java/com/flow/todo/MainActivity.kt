@@ -117,6 +117,9 @@ class MainActivity : ComponentActivity() {
             FlowGlassWidgetProvider.ACTION_OPEN_TODAY -> {
                 viewModel.selectTab(FlowTab.TASKS)
             }
+            ACTION_OPEN_SETTINGS -> {
+                viewModel.setSettingsOpen(true)
+            }
             FlowCoachWidgetProvider.ACTION_OPEN_COACH -> {
                 viewModel.selectTab(FlowTab.TASKS)
                 val coach = CoachController.get(applicationContext)
@@ -149,8 +152,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
-        val CAPTURE_ACTIONS = setOf(
+    companion object {
+        /** Opens Settings (`flow://settings`), where launchers are allowed to read Flow's summary. */
+        const val ACTION_OPEN_SETTINGS = "com.flow.todo.ACTION_OPEN_SETTINGS"
+
+        private val CAPTURE_ACTIONS = setOf(
             FlowGlassWidgetProvider.ACTION_QUICK_CAPTURE,
             FlowGlassWidgetProvider.ACTION_VOICE_CAPTURE,
             "com.google.android.gms.actions.CREATE_NOTE",
